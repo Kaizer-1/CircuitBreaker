@@ -4,4 +4,4 @@
 bot-traders:
   image:
     registry: ghcr.io/kaizer-1
-    tag: "dcd570bdbef8"
+    tag: "4bede833b0eb"
