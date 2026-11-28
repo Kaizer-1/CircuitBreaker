@@ -25,7 +25,7 @@ them. Nothing may break the demo.
 | Step | What | Status |
 |---|---|---|
 | **Egress** | Default-deny egress in both namespaces (Terraform `environment` module, `deny_egress_environments`); each component's own egress policy allows DNS, the components in its namespace it calls on their own port, the API server on 6443 (agent and chaos-service only), and for the agent Prometheus, Loki, Argo CD's server and public addresses on 443 (`charts/circuitbreaker/templates/_egress.tpl`, switched on per environment by `global.egressPolicies`) | ✅ Done 2026-11-28: staging, then prod |
-| **Pod Security Admission** | Label namespaces `warn` and `audit` first to list violations; harden the securityContexts (the data stores included); then `enforce: restricted` on staging, the short demo, then prod; platform namespaces `baseline` or a written reason | In progress |
+| **Pod Security Admission** | Namespaces labelled by Terraform: staging and prod enforce, warn and audit `restricted`; argocd enforces `restricted`; local-path-storage `baseline`; observability and traefik stay `privileged` on purpose (Grafana Alloy reads the node's log files through hostPath volumes; Traefik binds the node's ports for the phones), warned at `baseline`. The data stores and their init jobs run as their image's user (Cassandra and Postgres 999, Redpanda 101) with no privilege escalation, all capabilities dropped and the RuntimeDefault seccomp profile (`charts/circuitbreaker/templates/_security.tpl`, switched on per environment by `global.podSecurityRestricted`) | ✅ Done 2026-11-28: staging, then prod |
 | **etcd encryption at rest** | An `EncryptionConfiguration` for Secrets on the API server; proven on a throwaway kind cluster first (a Secret read straight from etcd: plaintext before, `k8s:enc:` after), then applied to the real cluster through a rebuild the owner runs. The encryption key is a bootstrap secret: never in Git, created reproducibly by `make platform`, backed up in the private folder like the sealing key, with a restore note in the runbook | In progress |
 | **RBAC audit** | A `kubectl auth can-i --as=system:serviceaccount:…` matrix for every ServiceAccount, kept as a check | In progress |
 | **Cluster scan** | kubescape from the laptop (a pinned binary; nothing installed in the cluster); each finding fixed or explained | In progress |
@@ -58,6 +58,24 @@ flowchart LR
   endpoint's port), and that a rule for public addresses on 443 opens OpenRouter and GitHub but not port 80 or any
   in-cluster address.
 
+### Pod Security in detail
+
+- **What already passed:** all nine services, the web app and the smoke tests met `restricted` before this step
+  (the chart set non-root users, no privilege escalation, dropped capabilities and the seccomp profile since
+  Phase 5). A server-side dry run of the namespace label named the only violators: the three data stores and their
+  two init jobs.
+- **The data stores needed no data change:** their entrypoints already switched to their own user after starting as
+  root, and their data was always owned by it (Postgres's data directory owned by 999 with mode 0700, as Postgres
+  requires). They now start as that user. Each restarted once, staging first.
+- **Proven:** every workload passed a server-side dry run into an enforcing namespace (23 workloads, 0 warnings); a
+  root pod with no security settings is refused in both namespaces with the exact reasons; every smoke test passed
+  after the restarts; on staging, the short demo passed under enforcement (259 s), so the agent's restarts and
+  scale-ups create pods that are admitted.
+- **Found on the way:** the first demo run after the data stores restarted failed. The agent's evidence reads the
+  last 15 minutes of error logs, which were full of Redpanda's "connection refused" from that restart; the model
+  concluded the memory leak came from the data stores and rightly declined to act on them. Rerun after those errors
+  had left the window, it passed. Hence the runbook's rule: no data-store restart within 15 minutes of a chaos run.
+
 ## Alternatives considered
 
 | Alternative | Why not |
@@ -70,7 +88,9 @@ flowchart LR
 
 ## Consequences
 
-**Positive:** a compromised service can't call out to the internet or the API server; the agent's reach is written
+**Positive:** a pod that asks for root, privilege escalation or extra capabilities is refused in both application
+namespaces, so a bad manifest can't quietly weaken them; a compromised service can't call out to the internet or the
+API server; the agent's reach is written
 down and checked (`make k8s-check c=netpol`: 16 incoming and 14 outgoing cases); each step is reversible
 (`global.egressPolicies: false`, `deny_egress_environments`).
 
