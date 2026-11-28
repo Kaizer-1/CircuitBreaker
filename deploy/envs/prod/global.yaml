@@ -2,6 +2,9 @@
 # make k8s-up env=prod passes this file and the per-service files next to it to the umbrella chart.
 global:
   environment: prod
+  # Phase 8: each component may connect out only where its egress policy allows (charts/circuitbreaker/templates/
+  # _egress.tpl); Terraform adds the namespace's default deny (infra: deny_egress_environments).
+  egressPolicies: true
   ingressEntryPoint: web # http://<laptop>/ (port 80)
   # After every sync of a service, the PostSync smoke test: health, then a load-test account's LIMIT buy far below
   # the market, placed and cancelled (nothing trades in prod).
