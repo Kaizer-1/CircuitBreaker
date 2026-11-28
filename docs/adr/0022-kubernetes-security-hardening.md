@@ -28,7 +28,7 @@ them. Nothing may break the demo.
 | **Pod Security Admission** | Namespaces labelled by Terraform: staging and prod enforce, warn and audit `restricted`; argocd enforces `restricted`; local-path-storage `baseline`; observability and traefik stay `privileged` on purpose (Grafana Alloy reads the node's log files through hostPath volumes; Traefik binds the node's ports for the phones), warned at `baseline`. The data stores and their init jobs run as their image's user (Cassandra and Postgres 999, Redpanda 101) with no privilege escalation, all capabilities dropped and the RuntimeDefault seccomp profile (`charts/circuitbreaker/templates/_security.tpl`, switched on per environment by `global.podSecurityRestricted`) | ✅ Done 2026-11-28: staging, then prod |
 | **etcd encryption at rest** | An `EncryptionConfiguration` for Secrets on the API server; proven on a throwaway kind cluster first (a Secret read straight from etcd: plaintext before, `k8s:enc:` after), then applied to the real cluster through a rebuild the owner runs. The encryption key is a bootstrap secret: never in Git, created reproducibly by `make platform`, backed up in the private folder like the sealing key, with a restore note in the runbook | In progress |
 | **RBAC audit** | `make k8s-check c=rbac` asks the API server, as each ServiceAccount (`kubectl auth can-i --as`), what it may do: the agent what its four tools need and no delete, exec, Secrets, StatefulSets, RoleBindings, network policies, nodes or other namespace; chaos-service one Deployment by name; every other service nothing. It also checks that only the agent and chaos-service mount an API token: the data stores mounted the default account's token, unused, and no longer do | ✅ Done 2026-11-28: 50 of 50 cases plus the token check, in both environments |
-| **Cluster scan** | kubescape from the laptop (a pinned binary; nothing installed in the cluster); each finding fixed or explained | In progress |
+| **Cluster scan** | kubescape v4.0.21 from the laptop (the release's binary, its SHA-256 checked; nothing installed in the cluster; `--keep-local`, nothing uploaded), frameworks NSA and MITRE ATT&CK, on staging and prod. Two findings fixed: the services now state their user (C-0013) and run with a read-only root filesystem and a small writable `/tmp` (C-0017); the rest explained below | ✅ Done 2026-11-29 |
 | **Backups and a restore drill** | `pg_dump` and `nodetool snapshot` copied off the node; restored into a scratch database and keyspace (never over live data) and compared | In progress |
 
 ### Egress in detail
@@ -75,6 +75,18 @@ flowchart LR
   last 15 minutes of error logs, which were full of Redpanda's "connection refused" from that restart; the model
   concluded the memory leak came from the data stores and rightly declined to act on them. Rerun after those errors
   had left the window, it passed. Hence the runbook's rule: no data-store restart within 15 minutes of a chaos run.
+
+### The cluster scan in detail
+
+| Control | What it flagged | Fixed or why not |
+|---|---|---|
+| C-0013 Non-root containers | All nine services | **Fixed.** They always ran as non-root, but the user came only from the image; the pod now states it (`runAsUser` 10001, web 101), so a later image can't quietly change it |
+| C-0017 Immutable container filesystem | Every workload | **Fixed for the eight Python services:** `readOnlyRootFilesystem` with a 64 MiB `emptyDir` on `/tmp` (no service writes to disk while running; the leak hook uses anonymous memory). **Kept writable:** web (its entrypoint writes `/config.js`, the QR code's address) and the data stores and their init jobs (they write their configuration at start, then their data) |
+| C-0012 Credentials in configuration files | Five ConfigMaps | **False positive.** It matches the word "KEY" in `CASSANDRA_KEYSPACE`, and the init script's *references* to password variables; every value is in a SealedSecret |
+| C-0034, C-0053 Service-account tokens | sre-agent, chaos-service | **Needed:** they call the Kubernetes API. The RBAC audit proves how little their tokens allow; no other pod mounts one |
+| C-0002, C-0007, C-0015, C-0031, C-0035, C-0037 | `system:masters`, `kubeadm:cluster-admins`, the controller manager and the scheduler | **Kubernetes' own administrators and control plane,** not our workloads; on kind, the laptop's kubeconfig is the cluster admin. A shared cluster would give people narrower roles |
+
+Staging after the fixes: 87 resources passed, 19 failed, every one of them in the "explained" rows above.
 
 ## Alternatives considered
 
