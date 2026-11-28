@@ -27,6 +27,7 @@
 | [0019](0019-sealed-secrets-for-gitops.md) | Sealed Secrets: encrypted Secrets in Git for GitOps (an owner's exception to the design freeze) | Accepted |
 | [0020](0020-chaos-triggers-through-each-targets-own-hook.md) | Chaos triggers through each target's own hook; a fourth scenario the agent must decline (an owner's exception to the design freeze) | Accepted |
 | [0021](0021-rule-based-fallback-when-the-llm-is-unavailable.md) | A rule-based fallback when the LLM is unavailable (an owner's exception to the design freeze) | Accepted |
+| [0022](0022-kubernetes-security-hardening.md) | Kubernetes security hardening: egress policies, Pod Security, etcd encryption, an RBAC audit, a cluster scan, backups | Accepted (built in steps) |
 
 **Template:** `# NNNN — Title` · Status · Date · Deciders · Context · Decision · Alternatives considered ·
 Consequences (positive / negative) · Common questions.

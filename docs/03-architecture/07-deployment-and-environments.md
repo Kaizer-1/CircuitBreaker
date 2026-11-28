@@ -164,9 +164,20 @@ flowchart LR
   Prometheus and Traefik are let in from their namespaces.
 - This is what makes the trusted `X-Trader-Id` / `X-Role` headers safe: nothing but the gateway can reach the
   services.
-- **Proven, not assumed:** kind's own CNI enforces NetworkPolicy, and `make k8s-check c=netpol` checks 11
-  connections: the 5 allowed ones connect, the 6 forbidden ones (a service into another service's data store, a
-  bot or chaos-service going around the gateway) are refused.
+- **Outgoing connections are denied by default too** (Phase 8, [ADR-0022](../adr/0022-kubernetes-security-hardening.md)):
+  each namespace has a `default-deny-egress` policy, and each component's own egress policy allows DNS, the
+  components in its namespace it calls (on their own port), the API server on 6443 for the agent and chaos-service,
+  and for the agent Prometheus, Loki, Argo CD's server and public addresses on 443 (OpenRouter, GitHub). A plain
+  NetworkPolicy can't filter by domain name, so that last rule allows any public address on 443; the agent's
+  credentials limit what it can do there. One helper renders them all (`charts/circuitbreaker/templates/_egress.tpl`),
+  switched on per environment by `global.egressPolicies`.
+- **Proven, not assumed:** kind's own CNI enforces NetworkPolicy, and `make k8s-check c=netpol` checks 30
+  connections. Incoming, 16: the allowed ones connect, the forbidden ones (a service into another service's data
+  store, a bot or chaos-service going around the gateway, chaos-service into a data store) are refused. Outgoing, 14,
+  each to a destination that would accept the connection, so a refusal is the source's egress policy: services
+  can't reach the internet, the API server or Prometheus; the agent reaches Prometheus, Loki, Argo CD, the API
+  server, OpenRouter and GitHub, but not port 80; chaos-service reaches the API server and not the internet. All 30
+  passed in staging and in prod (2026-11-28), and the short demo passed on staging with them (245 s).
 
 ### Probes, rollouts and resources
 

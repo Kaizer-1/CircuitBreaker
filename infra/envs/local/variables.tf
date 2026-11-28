@@ -60,5 +60,5 @@ variable "grafana_admin_password" {
 variable "deny_egress_environments" {
   description = "Environments whose namespace denies outgoing connections by default (Phase 8). Turn one on only after its global.yaml enables the chart's egress policies and Argo CD has synced them."
   type        = list(string)
-  default     = ["staging"]
+  default     = ["staging", "prod"]
 }
