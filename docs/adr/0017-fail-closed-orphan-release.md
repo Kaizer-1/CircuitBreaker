@@ -100,7 +100,9 @@ So no timing assumption is left: crashes and delays of any length can only make 
 | Redpanda unreachable from order-service for a long time (minutes, hours, a laptop asleep) | Every cancel and expiry request waits in the outbox and is published when Redpanda returns, however long that took (note below). The sweeper asks again every 5 minutes while the engine has not answered; the money stays reserved until it does. |
 | A request that was already on the wire when the broker froze (paused, or a network split, rather than stopped) | No client can take it back: the broker may still append it when it resumes, at any time. If it lands before the expiry request the engine accepts it while the money is still reserved, then cancels it (`ORDER_EXPIRED`); if after, the tombstone refuses it. This is why the 60 s rule alone can never protect the money, and why fail-closed stays. |
 
-**Note: making the 60 s rule true (Phase 3).** In Phase 2, `make test-e2e` showed a send that hung while Redpanda was
+### Note: making the 60 s rule true (Phase 3)
+
+In Phase 2, `make test-e2e` showed a send that hung while Redpanda was
 stopped being delivered when Redpanda returned, more than 60 s after the order was placed (accepted, then cancelled
 `ORDER_EXPIRED`; the money was safe). The cause is the Kafka client library: an *idempotent* aiokafka producer never
 gives up on a message, because dropping one would leave a gap in the sequence numbers the broker uses to detect
@@ -114,7 +116,9 @@ late, the bounded one never does, and a send fails within its 10 s while the bro
 **defense in depth**: it covers what no client-side timeout can, a request that is already in the network when the
 broker freezes.
 
-**Note: no time limit for cancels and expiries (Phase 4).** During Phase 4 three market-maker bids on `ASTRYX` could
+### Note: no time limit for cancels and expiries (Phase 4)
+
+During Phase 4 three market-maker bids on `ASTRYX` could
 never be cancelled: A-07 answered `409` "cancel already pending" for ever, and their cash stayed reserved. The cause was
 the outbox relay: it read only the last **15 minutes** of the outbox (one partition per minute), so a cancel still
 unpublished after a longer outage (here the laptop slept) was never sent again. A rejected *order* was fine (the 60 s
@@ -149,7 +153,9 @@ avoids cancelling an order that was accepted and is still resting just because p
 The 60 s publish limit in order-service stays. It is no longer what protects the money; it is what tells a trader
 quickly (`REJECTED`, `PUBLISH_TIMEOUT`) that an order did not get through.
 
-**Note: the outbox without tombstones (pre-chaos hardening, 2026-11-14).** Phase 5 measured the price of change 1
+### Note: the outbox without tombstones (pre-chaos hardening, 2026-11-14)
+
+Phase 5 measured the price of change 1
 above: a published row was *deleted*, and Cassandra keeps a deleted row as a **tombstone** (a marker that hides the old
 value until compaction may drop it). Every relay pass re-read the last minutes' partitions, so under load one poll read
 about 2,000 tombstones to find about one live row. The outbox now never deletes:
@@ -196,7 +202,9 @@ waiting for that read. The open-orders table's own tombstones (a closed order's 
 the last 10 minutes of a trader's closed orders (about 1,000 per listing for a load account closing 2 orders a second,
 a handful for a person), because the table is flushed every minute and its tombstones may be purged after 10.
 
-**Note: a memory of one hour (pre-chaos hardening, 2026-11-14).** The consequence below, "the engine must remember
+### Note: a memory of one hour (pre-chaos hardening, 2026-11-14)
+
+The consequence below, "the engine must remember
 every order ID it has seen", was estimated at about 100 bytes per order. Measured, it is about 250 bytes in memory and
 about 280 more while a snapshot is written (the set is sorted and turned into JSON). After about 600,000 orders of load
 tests on kind, the engine passed its 256 MiB limit and was killed at every start-up, so it could not trade at all. A
