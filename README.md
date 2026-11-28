@@ -361,8 +361,9 @@ flowchart TB
 | GitHub rulesets | `main` changes only through pull requests; `v*` tags can be neither moved nor deleted; tested with `make github-rules-check` (26 of 26) | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#4-cicd-pipeline-github-actions--argo-cd-gitops) |
 | Images pinned by digest | Base images, data stores and platform charts; a tag can move, a digest cannot | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#every-image-pinned-by-digest) |
 | Trivy | CI fails on a fixable CRITICAL; Trivy itself is pinned and its download checked by SHA-256 | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#ci-as-built-phase-6) |
-| Pod Security | staging and prod enforce `restricted`: every pod runs as a non-root user, can't escalate privileges and drops all capabilities, data stores included. A root pod is refused | [deployment §3](docs/03-architecture/07-deployment-and-environments.md#pod-security-what-a-pod-may-ask-for), [ADR-0022](docs/adr/0022-kubernetes-security-hardening.md) |
+| Pod Security | staging and prod enforce `restricted`: every pod runs as a non-root user, can't escalate privileges and drops all capabilities, data stores included. A root pod is refused. The services also run with a read-only root filesystem | [deployment §3](docs/03-architecture/07-deployment-and-environments.md#pod-security-what-a-pod-may-ask-for), [ADR-0022](docs/adr/0022-kubernetes-security-hardening.md) |
 | gitleaks, non-root images | A secret scan on every commit and in CI; our nine images run as a non-root user | [coding standards](docs/05-coding-standards.md) |
+| A cluster scan | kubescape (NSA, MITRE ATT&CK) on staging and prod: two findings fixed, the rest explained one by one | [ADR-0022](docs/adr/0022-kubernetes-security-hardening.md#the-cluster-scan-in-detail) |
 
 ## Run it yourself
 

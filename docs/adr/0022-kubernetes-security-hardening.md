@@ -86,7 +86,17 @@ flowchart LR
 | C-0034, C-0053 Service-account tokens | sre-agent, chaos-service | **Needed:** they call the Kubernetes API. The RBAC audit proves how little their tokens allow; no other pod mounts one |
 | C-0002, C-0007, C-0015, C-0031, C-0035, C-0037 | `system:masters`, `kubeadm:cluster-admins`, the controller manager and the scheduler | **Kubernetes' own administrators and control plane,** not our workloads; on kind, the laptop's kubeconfig is the cluster admin. A shared cluster would give people narrower roles |
 
-Staging after the fixes: 87 resources passed, 19 failed, every one of them in the "explained" rows above.
+**Staging and prod after the fixes:** 159 resources passed and 34 failed (score 82), every failure in the
+"explained" rows above. Both fixes went to staging first; the short demo passed there with read-only services (237 s)
+before prod got them.
+
+**The platform namespaces** (kube-system, argocd, observability, traefik, local-path-storage), scanned for the record:
+124 passed, 99 failed (score 69). Nearly all are pods we don't build: kind's control plane, its CNI and kube-proxy
+(host network, host paths, privileged by necessity), Grafana Alloy (host paths to read logs), Argo CD and the
+monitoring charts (service-account tokens they use, no CPU limits on some), and Kubernetes' own controllers' roles.
+Three point at the cluster itself: **C-0066 etcd encryption** (the next step of this ADR), **C-0067 audit logs**
+(not configured: a known limitation) and **C-0068 PodSecurityPolicy** (an obsolete control: PSP was removed in
+Kubernetes 1.25, replaced by Pod Security Admission, which this ADR enforces).
 
 ## Alternatives considered
 
