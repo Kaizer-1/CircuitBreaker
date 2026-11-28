@@ -837,6 +837,19 @@ managed Kubernetes service and a GitOps deployment server. A sandbox environment
 | Infrastructure change | Terraform plan shown in the PR; validated and test-applied in CI; applied with `make platform` by the Cloud Platform Team. |
 | Bad release in prod | PostSync smoke test fails → `git revert` the promotion and Argo CD syncs back. If it degrades later, the SRE agent rolls back at once and opens the `git revert` pull request; Release & Reliability approves and merges it. |
 
+### How change was actually managed (the evidence, Phase 8)
+
+| Kind of change | What happened | Where |
+|---|---|---|
+| API changes | Every spec change so far was backward compatible, so every bump is a minor or patch version and no `/v2` was needed: gateway 1.3.0, order-service 1.2.2, matching-engine 1.3.1, market-data 1.2.1, portfolio 1.2.0 (the leaderboard's count, PR #29), sre-agent 1.3.0, chaos-service 1.1.1, bot-traders 1.0.0 (`info.version` in `api/*.yaml`). Contract tests check each spec against its service in both directions on every pull request | `api/`, each service's `tests/contract/` |
+| Reference data | The five tickers were renamed within v1, before any release, with a changelog entry and a check that fails if an old name appears outside a dated note | `api/README.md` changelog, `tools/check_retired_names.py` |
+| Decisions | Six ADRs amend or supersede earlier ones instead of editing them: 0013 amends 0009 (OpenRouter), 0014 amends 0007 (GitOps), 0015 amends 0010 (Terraform target), 0017 amends 0011 (fail-closed release), 0019 amends 0015 (Sealed Secrets), 0021 amends 0009 (the rule-based fallback); later findings are dated notes on 0014, 0016 and 0017 | `docs/adr/` |
+| Schema migrations, expand and contract | Leaderboard: an index added by migration 004, no data change (PR #29). Open orders: a new query table written alongside the old one, a one-time backfill recorded in `data_migrations`, then reads switched (pre-chaos hardening). Snapshots: the new hour-partitioned table written, the newest snapshots copied across, then the old table dropped (profiling PR). Each ran at start-up with no lock-step deploy | order-service and matching-engine `migrations/`, [event sourcing](04-event-sourcing-and-cqrs.md#snapshots) |
+| Behaviour of an operational endpoint | Readiness stopped waiting for the event consumer (new pods ready in 7 s instead of 11–61 s), recorded as a dated amendment to the standard | [coding standards §7](../05-coding-standards.md#7-standard-operational-endpoints) |
+| Releases to prod | Four merges changed prod image tags: #9 (the first GitOps deploy), #12 and #28 (all nine services each) and #31 (portfolio-service and web, the leaderboard change). None was reverted ([measuring progress](../09-measuring-progress.md)) | `git log -- deploy/envs/prod/` |
+| Reverts | Four, all deliberate: two bad releases for the Git rehearsal (one reverted by the agent's own pull request, #25, merged by the owner) and two GitOps checks | `git log --grep='^Revert'` |
+| Images | Base images pinned by digest in Phase 7a, the data stores and platform images in PR #20; a digest changes only in a reviewed pull request | [Every image pinned by digest](#every-image-pinned-by-digest) |
+
 ## Common questions
 
 **Q: CI scans images with Trivy. Why fail only on CRITICAL vulnerabilities that have a fix?**

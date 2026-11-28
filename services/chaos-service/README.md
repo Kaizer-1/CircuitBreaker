@@ -20,7 +20,7 @@ Every fault lives in the service it breaks; chaos-service only switches it:
 | Scenario (Chaos Panel button) | How it is switched on | Undo |
 |---|---|---|
 | `BAD_DEPLOY` Bad deploy | Patches the order-service Deployment: `FAULT_PROFILE=bad-release` (+ `FAULT_ERROR_RATE`), change-cause "release 1.4.1": a real new rollout revision | Patch them out: the previous pod template returns |
-| `MEMORY_LEAK` Memory leak | market-data-service A-12 (`rate_mb_per_minute`, default 80) | A-13 (gives the memory back) |
+| `MEMORY_LEAK` Memory leak | market-data-service A-12 (`rate_mb_per_minute`, default 100 since chaos spec 1.1.1; it was 80) | A-13 (gives the memory back) |
 | `TRAFFIC_SPIKE` Panic sell | bot-traders A-23 (`requests_per_second`, default 110, for the experiment's duration) | A-24 |
 | `PORTFOLIO_DB_DEGRADED` Portfolio database degraded | portfolio-service A-21 (`delay_ms`, default 1500) | A-22 |
 
@@ -91,7 +91,7 @@ curl localhost:8007/readyz         # or `make up` from the repo root to run its 
 
 - Redpanda, and the topic(s) `incidents.v1` must exist (the init job creates them)
 
-## Viva Notes
+## Common questions
 
 **Q: What makes a chaos experiment safe?**
 A: One experiment per affected service, a bounded duration, an explicit undo, a reset that checks what is really

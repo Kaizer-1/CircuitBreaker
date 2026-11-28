@@ -129,7 +129,7 @@ curl -s -X POST localhost:8080/v1/sessions -H 'Content-Type: application/json' -
 curl -s -H "Authorization: Bearer <access_token>" localhost:8080/v1/portfolio
 ```
 
-## Viva Notes
+## Common questions
 
 **Q: Why put authentication in the gateway?**
 A: One place to verify tokens and roles, so no service re-implements security; services trust identity headers only from the gateway (network policies).

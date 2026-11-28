@@ -150,7 +150,7 @@ curl localhost:8003/readyz         # or `make up` from the repo root to run its 
 - Cassandra: logs in with its own role `market_data_role` and uses keyspace `market_data` only
 - `projection`: the market is rebuilt from the event store and `matching.v1` has been read to the end once
 
-## Viva Notes
+## Common questions
 
 **Q: How does time travel work?**
 A: Nearest snapshot before T + apply the events up to T in a fresh in-memory book; plus candles and trades up to T. Live state is never touched.

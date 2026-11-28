@@ -22,7 +22,7 @@
 | 8 | `make test-phone url=http://<LAN IP>:5173` | A phone's view over the real address (not a secure context): a MARKET buy reaches Holdings, the tabs work, in both skins. It trades as `load-13`, never on the leaderboard |
 | 9 | Projector: `/dashboard?theme=paper` (or `terminal` in a dim room), sign in with the presenter passcode; scan the QR code with one real phone and place an order | The QR box must not warn about localhost |
 
-Do not rebuild or restart containers once the audience is in: a gateway restart drops every phone's and bot's
+Do not rebuild or restart containers, sync, promote or merge to `main` once the audience is in: a gateway restart drops every phone's and bot's
 connection (the bots are back within about a minute). **Never restart the stack right before presenting**: bring it
 up early enough for the warm-up spike below and the 5-minute wait, then leave it running.
 
@@ -46,6 +46,7 @@ the cluster, not both (`make down` first): together they do not fit in Docker's 
 | 3c | **Warm-up spike, in approval mode:** in the control room (`/chaos`) press **Turn approval on**; run `make k8s-check c=scale`; it must say PASS (2 replicas above 500 ms, 5 replicas back below it). The agent proposes a fix for the latency alert: press **Decline**. Then **Turn approval off**. If the check fails, wait a few minutes, check step 0, and run it once more | The traffic spike at its calibrated 110 requests/s, once, before anyone watches. In the calibration the only run where 5 replicas did not recover (861 ms) was the first one after Redpanda had restarted; the four after it passed. It stops the bots for about 5 minutes and starts them again. With approval on, the declined proposal uses none of the agent's hourly budget (6 actions) and starts no cooldown, so the demo has all of them (owner, 2026-11-24) |
 | 3d | **Rehearse at least 60 minutes before presenting:** `make demo-chaos` (the short demo) three times and `make demo-chaos mode=full` once; each must say all passed and print the whole sequence's time | The demo's own sequence, with the agent fixing each scenario by itself, on that day's laptop. Each run uses 2–3 of the agent's 6 actions an hour (and the scale-down after a panic sell): after 60 minutes they are all back, and every cooldown is long over. It refuses to run in approval mode |
 | 3e | **After the final rehearsal, once: `CONFIRM=yes make k8s-data-reset env=prod`** (a person runs it). Then let the bots trade **at least 5 minutes** before showing time travel | A brand-new market in prod: the rehearsals' orders, trades, portfolios, test traders and incidents are gone, every account is back at its seed, and the leaderboard is empty. The cluster, Argo CD, the sealed secrets and the images stay, and so do the agent's action log, cooldowns and hourly budget (wiping them would lift the guardrails; owner's decision 9), so the "60 minutes before presenting" rule still holds. Time travel's history starts at the reset. Measured on staging (2026-11-28): **33 s** for the whole reset, all checks passed; a panic right after it was scaled (the running release still known-good, no new ReplicaSet), and the agent's traffic baseline was kept. It checks itself: nothing reserved, every book empty, every account at its seed, no incidents, the agent's budget unchanged |
+| 3f | **Before presenting:** `make k8s-bots-stop env=staging` (staging's bots off), and nothing that deploys while presenting: no `make sync`, no `make promote`, no merge to `main` (Argo CD polls Git every 30 s, so a merge that changes `deploy/envs/` starts a sync by itself) | Staging and prod share one node's CPU. On 2026-11-28 a latency alert fired in **staging** while prod synced a promotion, and cleared by itself; during the demo the same load could slow prod or open an incident the audience didn't cause. Staging's bots add load for nothing on the day |
 | 4 | `make test-k8s` is **not** for the audience (it starts the bots itself); use `python3 scripts/k8s.py run bots_check.py 120` and `python3 scripts/k8s.py run time_travel_check.py 5 5` | The same checks as the Compose path, through port-forwards |
 | 5 | Projector: `http://<LAN IP>/dashboard?theme=paper` and the control room (`/chaos`, F6 CONTROL); a second tab: Grafana `http://localhost:3000`, dashboard *CircuitBreaker — Incident view* (and *Business*) | The control room is where the chaos is started and the agent's fix is watched; the Incident view shows the same scenarios as six large panels with every deploy, experiment and agent action marked. Both say *prod* |
 | 6 | Optional demo moment: *Follow an order*: place an order on a phone, paste its correlation ID (or pick one from *Orders placed*) | One order's journey through four services, from one query |
@@ -168,6 +169,19 @@ were built instead: an index of each trader's open orders (Q-07 `status=open` re
 Cassandra partition per ticker to 2 GB in 19 hours (profiling PR, 2026-11-23: one partition per ticker per hour,
 thinned, a 24-hour time-travel horizon; [event sourcing](03-architecture/04-event-sourcing-and-cqrs.md#snapshots)).
 
+**Triage, Phase 8 (2026-11-28).** Resolved since they were noted: CI skips image builds and end-to-end tests for
+documentation-only changes (PR #18: 10.0 → 2.3 minutes); listing open orders no longer reads a trader's whole history
+(PR #7); the leaderboard no longer ties every newcomer at the top: it ranks only traders who have traded and counts
+the rest (PR #29). Kept as known limitations:
+
+- **The phone's F-key tabs in the terminal skin scroll to a section of one page**; they are not separate pages.
+  Everything a trader needs is on that page, and changing the phone's navigation this close to the demo would risk
+  more than it gives ([web README](../web/README.md)).
+- **A one-off readiness timeout in Phase 1** (a service run on the host against Compose's data stores answered
+  `/readyz` slowly once, about 3 s) was not reproduced in three later requests. Readiness itself changed in
+  PR #17 (ready once the service can answer, without waiting for its consumer); no further action.
+- **Outgoing network traffic is not restricted** (the default deny covers incoming connections only). Phase 8's
+  security work adds egress policies.
 - **LocalStack** (the optional `localstack` Terraform module, ADR-0015): not built; nothing depends on it.
 - **Scan the deployed images on a schedule.** CI scans an image when it is built; a CVE published later for an image
   that has not changed shows only on the next pull request (which scans all nine). A weekly job scanning the tags in

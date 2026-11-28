@@ -143,6 +143,30 @@ starting point on a trajectory, not a final answer (see §5).
 | A 4th team joins | Re-check H4 for every service; give the new team a whole service, not half of one |
 | Hundreds of tickers | Shard the matching engine by ticker range (still one codebase, more replicas each owning partitions) |
 
+## 6. Re-sizing revisited (Phase 8, after building it)
+
+The formula's third principle is to stay on a trajectory of decreasing coordination, so after seven phases we applied
+it again, with what building and measuring taught us. The question for each case: would merging or splitting remove
+coordination *now*?
+
+| Case | What we learned | Verdict |
+|---|---|---|
+| `order-service` → `portfolio-service`, the synchronous reservation | It is the system's main availability coupling: when portfolio's database was slow (the "database degraded" scenario), every new order was refused within 500 ms by the circuit breaker. Profiling showed the reservation was *not* the order path's bottleneck: the wait was in Cassandra ([roadmap](../07-roadmap.md), "Before 6"). H2 turned out weaker than we assumed: under the panic sell only order-service needed more replicas, and portfolio kept up at 2. | **Keep separate.** Merging would put order history (Cassandra) and money (Postgres, one transaction per settlement) in one service and one team. The coupling is real but bounded: timeout, breaker, idempotent reservations, and the fail-closed release (ADR-0017), each of which a test or a chaos run exercised. |
+| `bot-traders` | It grew an internal API (the panic-sell hook, A-23/A-24) and a market-maker guard against one-sided selling. It is still a client of the public API with no data of its own. | **Keep separate.** The hook lives in it so the bot credentials never leave it (ADR-0020). It is a test harness inside the product's deployment; a real exchange would run it elsewhere. |
+| `chaos-service` | Its Role names one Deployment, it holds no secrets, and it reaches the other targets only through their own hooks. | **Keep separate** from the agent (the agent must not know the chaos) and from the bots (different owner, needs the Kubernetes API). |
+| `market-data-service` (live streams + time travel + replay) | The split trigger in §5 ("streaming dominates") did not happen: four replays at once left order latency unchanged (p95 24 ms without, 20 ms during). | **Keep together.** |
+| `sre-agent` | It grew the most: evidence collector, decider, rule-based fallback, feed, vitals, the Git step. | **Keep together.** It is the only writer of incidents (H1); the feed and vitals are outputs of the same model. Splitting the Git step out would widen what talks to GitHub, which ADR-0016 keeps inside one deterministic step. |
+| `matching-engine`, one replica | Never the bottleneck in any measurement. | **No change.** The shard-by-ticker trigger in §5 stands. |
+
+**What does cost coordination: the copied runtime.** The shared plumbing (`runtime/`: Kafka, events, logging,
+metrics) is copied into every service and kept identical by a drift check, instead of being a shared library. That
+keeps services independent at run time, but a fix to it is one pull request touching all eight. Measured over the 26
+merged pull requests: 12 touched more than one service folder (46%, against the roadmap's target of under 20%;
+[measuring progress](../09-measuring-progress.md)), mostly phase-sized pull requests and runtime changes. The step
+that would reduce this coordination is publishing `runtime/` as a versioned internal package, so each service picks
+up a fix when it next releases. That is the next re-sizing move we would make; the service boundaries themselves
+stay at eight.
+
 ## Common questions
 
 **Q: What is the Universal Sizing Formula?**

@@ -199,7 +199,7 @@ WebSocket upgrade on `/v1/ws/`) to `api-gateway`, so the browser sees a single o
 Vite 8, TypeScript 6.0 (pinned below 6.1 because typescript-eslint does not support TypeScript 7 yet), ESLint 10,
 Vitest 5, Lightweight Charts 5.2.1, Playwright 1.64.1 (development only).
 
-## Viva Notes
+## Common questions
 
 **Q: Why is the frontend owned by the Trading team rather than a separate frontend team?**
 A: The main user journey (join → order → fill) is the trading stream. One owner avoids a hand-off between a frontend

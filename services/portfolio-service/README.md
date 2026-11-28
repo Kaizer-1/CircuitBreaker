@@ -153,7 +153,7 @@ curl localhost:8004/readyz         # or `make up` from the repo root to run its 
   `consumer_lag_messages` and `ConsumerLagHigh`; the orphan sweeper still works only on partitions this replica owns
   and has read to the end ([coding standards §7](../../docs/05-coding-standards.md#7-standard-operational-endpoints)).
 
-## Viva Notes
+## Common questions
 
 **Q: Why Postgres?**
 A: Settlement changes several rows that must succeed or fail together, and CHECK constraints guarantee cash never goes negative.

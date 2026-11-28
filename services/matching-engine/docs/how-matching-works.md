@@ -126,7 +126,7 @@ cancelled (for example Raju: 20 + 30 = 50), and cash and shares only moved betwe
 | Crash at any storage, publish or commit step (also while recovering), rebuild, same books, nothing lost or doubled | `tests/property/test_crash_recovery.py` |
 | Fail-closed: no trade ever settles against released money, under crashes, outages and late messages (and the old 120 s timer is shown to fail) | `tests/property/test_system_model.py` |
 
-## Viva Notes
+## Common questions
 
 **Q: Why does a trade happen at the resting order's price and not the incoming one's?**
 A: The resting order was there first and published its price; the incoming order accepted it by crossing. Any better

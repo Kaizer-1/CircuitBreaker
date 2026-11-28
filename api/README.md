@@ -266,7 +266,7 @@ changes to operations and schemas.
 | 2026-11-14 | Ticker enum and examples renamed: `CHAIWALA` → `CALVERA`, `JUGAAD` → `KORVIN`, `DABBA` → `ASTRYX`, `MONSOON` → `HELIOR`, `FILMY` → `TAVIRA` (company names too; reference prices unchanged). Details and the reason: [overview §3](../docs/00-overview.md#3-the-instruments-stocks). | Reference data, changed before any release: no client outside this repository has ever used the old values. |
 <!-- retired-names:end -->
 
-## Viva Notes
+## Common questions
 
 **Q: How do you know every endpoint is needed?**
 A: Each operation's description starts with an action or query ID, and each ID comes from a Job To Be Done. The trace
