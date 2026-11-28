@@ -172,7 +172,8 @@ thinned, a 24-hour time-travel horizon; [event sourcing](03-architecture/04-even
 **Triage, Phase 8 (2026-11-28).** Resolved since they were noted: CI skips image builds and end-to-end tests for
 documentation-only changes (PR #18: 10.0 → 2.3 minutes); listing open orders no longer reads a trader's whole history
 (PR #7); the leaderboard no longer ties every newcomer at the top: it ranks only traders who have traded and counts
-the rest (PR #29). Kept as known limitations:
+the rest (PR #29); outgoing connections are denied by default, each component allowed only what it calls (PR #32,
+[ADR-0022](adr/0022-kubernetes-security-hardening.md)). Kept as known limitations:
 
 - **The phone's F-key tabs in the terminal skin scroll to a section of one page**; they are not separate pages.
   Everything a trader needs is on that page, and changing the phone's navigation this close to the demo would risk
@@ -180,8 +181,6 @@ the rest (PR #29). Kept as known limitations:
 - **A one-off readiness timeout in Phase 1** (a service run on the host against Compose's data stores answered
   `/readyz` slowly once, about 3 s) was not reproduced in three later requests. Readiness itself changed in
   PR #17 (ready once the service can answer, without waiting for its consumer); no further action.
-- **Outgoing network traffic is not restricted** (the default deny covers incoming connections only). Phase 8's
-  security work adds egress policies.
 - **LocalStack** (the optional `localstack` Terraform module, ADR-0015): not built; nothing depends on it.
 - **Scan the deployed images on a schedule.** CI scans an image when it is built; a CVE published later for an image
   that has not changed shows only on the next pull request (which scans all nine). A weekly job scanning the tags in
