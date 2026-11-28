@@ -52,6 +52,24 @@ resource "kubernetes_network_policy_v1" "default_deny" {
   }
 }
 
+# Default deny for outgoing connections too (Phase 8): a pod may connect only where a policy lets it out. Each
+# component's own egress policy (charts/circuitbreaker/templates/_egress.tpl, on when the environment's global.yaml
+# sets egressPolicies) lists DNS and what it calls; this catches anything without one (a debug pod, a new Job).
+resource "kubernetes_network_policy_v1" "default_deny_egress" {
+  count = var.deny_egress ? 1 : 0
+  metadata {
+    name      = "default-deny-egress"
+    namespace = kubernetes_namespace_v1.this.metadata[0].name
+    labels = {
+      "app.kubernetes.io/part-of" = "circuitbreaker"
+    }
+  }
+  spec {
+    pod_selector {}
+    policy_types = ["Egress"]
+  }
+}
+
 # The SRE agent's least privilege (SRE agent design, "Defence in depth: Kubernetes RBAC"): read and patch
 # Deployments and their scale, read ReplicaSets and Pods for history and status, in its own namespace only. Nothing
 # else: no deletes, no Secrets, no exec, no StatefulSets. The chart creates the ServiceAccount `sre-agent`.

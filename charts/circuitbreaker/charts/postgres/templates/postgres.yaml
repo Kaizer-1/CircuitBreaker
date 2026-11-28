@@ -91,4 +91,5 @@ spec:
         {{- end }}
       ports:
         - port: postgres
+{{- include "cb.egress" (dict "root" . "name" "postgres" "selector" (dict "app.kubernetes.io/name" "postgres")) }}
 {{- end }}

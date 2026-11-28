@@ -56,3 +56,9 @@ variable "grafana_admin_password" {
   sensitive   = true
   default     = "cb-dev-grafana" # the Phase 5 local placeholder; set a real one in secrets.auto.tfvars
 }
+
+variable "deny_egress_environments" {
+  description = "Environments whose namespace denies outgoing connections by default (Phase 8). Turn one on only after its global.yaml enables the chart's egress policies and Argo CD has synced them."
+  type        = list(string)
+  default     = ["staging"]
+}

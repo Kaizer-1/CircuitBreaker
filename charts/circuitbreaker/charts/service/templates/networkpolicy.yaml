@@ -38,4 +38,8 @@ spec:
               kubernetes.io/metadata.name: {{ .Values.global.observabilityNamespace }}
       ports:
         - port: http
+{{- $name := include "service.name" . }}
+{{- include "cb.egress" (dict "root" . "name" $name "selector" (dict "app.kubernetes.io/name" $name)
+      "to" .Values.networkPolicy.allowTo "kubernetesApi" .Values.kubernetesApi
+      "extra" .Values.networkPolicy.egressExtra) }}
 {{- end }}

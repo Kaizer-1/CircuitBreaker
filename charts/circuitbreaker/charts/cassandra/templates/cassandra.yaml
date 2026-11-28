@@ -120,4 +120,7 @@ spec:
         {{- end }}
       ports:
         - port: cql
+{{- include "cb.egress" (dict "root" . "name" "cassandra" "selector" (dict "app.kubernetes.io/name" "cassandra")) }}
+{{- include "cb.egress" (dict "root" . "name" "cassandra-init"
+      "selector" (dict "app.kubernetes.io/name" "cassandra-init") "to" (list "cassandra")) }}
 {{- end }}

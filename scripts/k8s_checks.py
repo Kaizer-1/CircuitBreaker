@@ -331,6 +331,33 @@ CONNECTIONS = [
 ]
 
 
+# Outgoing connections (Phase 8, where the environment's egress policies are on). Each destination
+# accepts the connection itself (its ingress is open to the source), so a refusal is the source's
+# egress policy at work.
+# (from deployment, to host, port, should connect)
+EGRESS = [
+    ("order-service", "1.1.1.1", 443, False),  # the internet
+    ("api-gateway", "1.1.1.1", 443, False),
+    ("bot-traders", "1.1.1.1", 443, False),
+    ("order-service", "kubernetes.default.svc", 443, False),  # the API server: only agent and chaos
+    ("chaos-service", "kubernetes.default.svc", 443, True),
+    ("sre-agent", "kubernetes.default.svc", 443, True),
+    ("order-service", "kube-prometheus-stack-prometheus.observability.svc", 9090, False),
+    ("sre-agent", "kube-prometheus-stack-prometheus.observability.svc", 9090, True),
+    ("sre-agent", "loki.observability.svc", 3100, True),
+    ("sre-agent", "argo-cd-argocd-server.argocd.svc", 80, True),
+    ("sre-agent", "openrouter.ai", 443, True),  # needs the internet (not on the offline hotspot)
+    ("sre-agent", "api.github.com", 443, True),
+    ("sre-agent", "1.1.1.1", 80, False),  # the internet, but not 443
+    ("chaos-service", "openrouter.ai", 443, False),
+]
+
+
+def egress_on(env: str) -> bool:
+    names = kubectl("get", "networkpolicy", "-n", env, "-o", "name")
+    return "networkpolicy.networking.k8s.io/order-service-egress" in names.split()
+
+
 def connects(env: str, source: str, host: str, port: int) -> bool:
     code = (
         "import socket,sys\ns=socket.socket(); s.settimeout(3)\n"
@@ -345,6 +372,14 @@ def check_netpol(args: argparse.Namespace) -> bool:
     heading(f"NetworkPolicies are enforced ({args.env})")
     ok = True
     for source, host, port, allowed in CONNECTIONS:
+        opened = connects(args.env, source, host, port)
+        what = "allowed, connects" if allowed else "forbidden, refused"
+        ok &= verdict(opened == allowed, f"{source} -> {host}:{port} ({what})")
+    if not egress_on(args.env):
+        print(f"  (no egress policies in {args.env}: outgoing connections are not restricted)")
+        return ok
+    heading(f"Outgoing connections are restricted ({args.env})")
+    for source, host, port, allowed in EGRESS:
         opened = connects(args.env, source, host, port)
         what = "allowed, connects" if allowed else "forbidden, refused"
         ok &= verdict(opened == allowed, f"{source} -> {host}:{port} ({what})")
