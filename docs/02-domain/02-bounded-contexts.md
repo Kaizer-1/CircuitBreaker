@@ -127,7 +127,7 @@ calls / who receives the event.
 | Reliability ↔ Chaos | **Separate Ways** (one direction) | The agent must not learn what chaos was injected; this is a deliberate *non*-relationship. |
 | All specs ← `api/shared/common.yaml` | **Shared Kernel** (tiny, curated) | The only shared model: the error format (Problem Details), `Ticker` and `PricePaise`. As the textbook advises, it has one curator, the API Team (MD Asif Ali); other teams contribute by pull request. Everything else is shared through contracts, not shared code. |
 
-## Viva Notes
+## Common questions
 
 **Q: What is a bounded context, in one sentence?**
 A: A boundary within which a model and its vocabulary have one consistent meaning; outside it, the same words may

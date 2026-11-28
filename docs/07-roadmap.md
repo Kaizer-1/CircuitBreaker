@@ -77,7 +77,7 @@ The Phase 0 design was **frozen on 2026-11-03**. From now until Phase 7, phases 
 | **Contract breakages** | Architecture | Contract-test failures caught in CI (good) vs found in staging (bad) | 0 in staging |
 | **Shared-data violations** | Architecture | Any service credential with access to another keyspace/DB | 0 (checked by a test) |
 
-## Viva Notes
+## Common questions
 
 **Q: What is the order of phases and why?**
 A: Workspace first so everyone can run things; then the write side (the source of truth), then read models that depend

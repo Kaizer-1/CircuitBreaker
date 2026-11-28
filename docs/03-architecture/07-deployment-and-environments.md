@@ -115,7 +115,7 @@ deploy/
   auto-creation **off**: only the init Job creates topics, with the event catalog's partitions (found in Phase 5:
   services that started first auto-created 1-partition topics, which left every extra consumer idle). The choice of
   components and their licences: [ADR-0018](../adr/0018-kubernetes-platform-components.md).
-- **No HorizontalPodAutoscaler.** The SRE agent is our scaler (bounded by max replicas); see the Viva Notes. A
+- **No HorizontalPodAutoscaler.** The SRE agent is our scaler (bounded by max replicas); see Common questions. A
   person scales by hand until Phase 7: `kubectl scale deployment/order-service --replicas=4`.
 
 ```mermaid
@@ -837,7 +837,7 @@ managed Kubernetes service and a GitOps deployment server. A sandbox environment
 | Infrastructure change | Terraform plan shown in the PR; validated and test-applied in CI; applied with `make platform` by the Cloud Platform Team. |
 | Bad release in prod | PostSync smoke test fails → `git revert` the promotion and Argo CD syncs back. If it degrades later, the SRE agent rolls back at once and opens the `git revert` pull request; Release & Reliability approves and merges it. |
 
-## Viva Notes
+## Common questions
 
 **Q: CI scans images with Trivy. Why fail only on CRITICAL vulnerabilities that have a fix?**
 A: The gate should block what we can act on. A critical hole with a fixed version means "upgrade before

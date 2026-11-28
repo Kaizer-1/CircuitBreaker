@@ -51,7 +51,7 @@ Everything in ADR-0009 (four tools, guardrails, RBAC, approval toggle) is unchan
   arguments ourselves and never rely on forced tool choice.
 - ❌ Another account, key and bill to manage — mitigated by the key's credit limit and token metrics.
 
-## Viva Notes
+## Common questions
 
 **Q: Why OpenRouter instead of calling one LLM provider directly?**
 A: One API and key for many models, so the model is a configuration choice and we can fall back to another model if

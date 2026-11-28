@@ -18,7 +18,7 @@ everything it asks for is checked by ordinary code before it happens.
 
 ```mermaid
 flowchart TD
-    A["Every 15 s: poll Prometheus<br/>for firing alerts labelled remediable=true"] --> B{"New alert with<br/>no open incident?"}
+    A["Every 5 s: poll Prometheus<br/>for firing alerts in its namespace"] --> B{"New alert with<br/>no open incident?"}
     B -- no --> A
     B -- yes --> C["Open incident<br/>emit IncidentOpened"]
     C --> D["Collect evidence<br/>(plain code, read-only)"]
@@ -518,7 +518,7 @@ reuses that ReplicaSet and its pods do not "first run" now, so the pre-check fin
 `NOT_NEEDED`. That errs on the safe side (no wrong revert), and Argo CD shows the Application `Synced` to the bad
 commit, for a person to revert.
 
-## Viva Notes
+## Common questions
 
 **Q: Why not give the agent `kubectl` or a shell? It would be more powerful.**
 A: Power is the problem. With a shell, a wrong or manipulated answer could delete a database. With four tools, the

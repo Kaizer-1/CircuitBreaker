@@ -107,7 +107,7 @@ history that developers create. Leaving the Developer out would hide half of the
 | **Chaos Service** | It is a *system component* used by the Admin, not an actor with its own goals. |
 | **Prometheus / Kubernetes** | Infrastructure the SRE Agent uses; they have no goals of their own. |
 
-## Viva Notes
+## Common questions
 
 **Q: Why is the SRE Agent an actor and not just part of the system?**
 A: An actor is anything that uses the system to get a job done. The agent observes the system from outside

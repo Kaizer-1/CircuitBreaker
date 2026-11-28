@@ -35,7 +35,7 @@ Use **Apache Cassandra** as the event store (keyspace `matching_engine`, table `
 - ❌ Query-first modelling is unfamiliar; tables must be designed around access patterns up front.
 - ❌ Cassandra is memory-hungry for a laptop; we run a single node with reduced heap in dev.
 
-## Viva Notes
+## Common questions
 
 **Q: What are the partition key and clustering key of `market_events`, and why?**
 A: Partition key `(ticker, day)` keeps one ticker's events for one day together on one node and stops partitions

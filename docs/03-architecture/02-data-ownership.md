@@ -162,7 +162,7 @@ the textbook; its chapter on data is not among those we have read.
 
 What we **never** do: read or write another service's tables (the *integration database* anti-pattern, [§2](#2-why-no-shared-database)).
 
-## Viva Notes
+## Common questions
 
 **Q: You run one Cassandra cluster — isn't that a shared database?**
 A: No. The *server* is shared to save laptop resources, but each service has its own keyspace and its own

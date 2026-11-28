@@ -307,7 +307,7 @@ Read models are updated *after* the write side, usually within tens of milliseco
 | bot-traders | `event_id` (deterministic for `CandleClosed`) | in memory |
 | chaos-service | `event_id` | in memory |
 
-## Viva Notes
+## Common questions
 
 **Q: What is event sourcing, in one sentence?**
 A: Storing every change as an immutable event and deriving current state by replaying those events, rather than

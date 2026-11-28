@@ -80,7 +80,7 @@ They are listed so that **every** action and query has a traceable origin:
 | J-35 | **When** a chaos scenario runs (memory leak, database degraded, panic sell), `chaos-service` needs to switch a fault on and off inside a target service, **so** the failure is realistic and reversible. | A-12, A-13, A-21, A-22, A-23, A-24 |
 | J-36 | **When** a reservation has had no `OrderAccepted` for 120 s, `portfolio-service` needs the matching engine to confirm the order can never trade, **so it can** release the money without risking a trade on it (found while building Phase 2; [ADR-0017](../adr/0017-fail-closed-orphan-release.md)). | A-19 |
 
-## Viva Notes
+## Common questions
 
 **Q: Why write JTBDs instead of user stories?**
 A: User stories ("As a trader I want a buy button") describe a *solution*. JTBDs describe the *situation and

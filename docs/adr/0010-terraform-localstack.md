@@ -41,7 +41,7 @@ DynamoDB locking. Plans are shown in PRs and applied by CI. Details:
 modules on real AWS (Mitra & Nadareishvili, Ch. 7). The component-by-component mapping to our local setup, and the
 resulting change of scope, are in [ADR-0015](0015-terraform-local-platform.md#textbook-component--our-local-equivalent).
 
-## Viva Notes
+## Common questions
 
 **Q: What is Infrastructure as Code and why use it?**
 A: Describing infrastructure in versioned files that a tool applies. It makes environments repeatable, reviewable and

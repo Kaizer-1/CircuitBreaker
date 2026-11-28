@@ -37,7 +37,7 @@ reservations (ADR-0011), so it is a read model *plus* a small write model for mo
 - ❌ One more database to operate.
 - ❌ Not a "pure" read model, because reservations are commands — documented in ADR-0011.
 
-## Viva Notes
+## Common questions
 
 **Q: What does CQRS mean in your portfolio service?**
 A: Writes (orders and matching) happen elsewhere and emit events; portfolio-service listens and keeps a model shaped

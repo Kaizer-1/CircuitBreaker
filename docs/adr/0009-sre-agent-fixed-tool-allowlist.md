@@ -44,7 +44,7 @@ Details: [05-sre-agent-design.md](../03-architecture/05-sre-agent-design.md).
 - ❌ Depends on an external LLM API (availability, cost, data leaving our system) — mitigated by fallback to
   `do_nothing`, data minimisation and a spend limit (ADR-0013).
 
-## Viva Notes
+## Common questions
 
 **Q: Why only four tools?**
 A: They cover the three failure types we inject (bad deploy → rollback, leak → restart, load → scale) plus a safe

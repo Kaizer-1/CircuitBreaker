@@ -35,7 +35,7 @@ With 8 services, debugging needs metrics and logs in one place. The SRE agent ne
 - ❌ More components to run (Prometheus, Loki, Grafana, Alloy).
 - ❌ No traces: following one request across services relies on correlation IDs in logs.
 
-## Viva Notes
+## Common questions
 
 **Q: What are the golden signals and where do you see them?**
 A: Rate, errors, duration (and saturation). Every service exposes `http_requests_total` and

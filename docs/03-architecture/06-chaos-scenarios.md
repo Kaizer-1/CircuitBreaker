@@ -375,7 +375,7 @@ and an ask 8–18 s after it in the last three runs.
 
 The same alerts work for faults we did *not* script: the agent is not hard-coded to the four scenarios.
 
-## Viva Notes
+## Common questions
 
 **Q: Why is there a fourth scenario where the agent is supposed to do nothing?**
 A: A good operator knows when the fix isn't theirs to make. In "Portfolio database degraded" the cause is a data store,

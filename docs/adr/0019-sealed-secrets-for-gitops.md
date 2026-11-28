@@ -107,7 +107,7 @@ argument or in shell history.*
   database unready. `make k8s-check c=sealed` proves the default is refused. A later change from one random value to
   another follows the rotation steps: `ALTER ROLE` first, then re-seal.
 
-## Viva Notes
+## Common questions
 
 **Q: Why Sealed Secrets for GitOps?**
 A: GitOps means Git holds everything that runs, but a Secret in Git would publish the credentials. A SealedSecret is

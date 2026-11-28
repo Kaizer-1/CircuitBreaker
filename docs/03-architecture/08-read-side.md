@@ -143,7 +143,7 @@ The read side is updated *after* the write side, usually within milliseconds:
 | A just-placed order is `PENDING` | The engine has not answered yet | Shows "pending" until `OPEN` or a fill arrives |
 | Charts freeze, trading goes on | market-data is down (memory-leak scenario) | "Market data reconnecting"; the snapshot after the restart is complete |
 
-## Viva Notes
+## Common questions
 
 **Q: What is the difference between the write side and the read side?**
 A: The write side (order-service, matching-engine) decides and records facts as events. The read side (market-data,

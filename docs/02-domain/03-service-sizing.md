@@ -143,7 +143,7 @@ starting point on a trajectory, not a final answer (see §5).
 | A 4th team joins | Re-check H4 for every service; give the new team a whole service, not half of one |
 | Hundreds of tickers | Shard the matching engine by ticker range (still one codebase, more replicas each owning partitions) |
 
-## Viva Notes
+## Common questions
 
 **Q: What is the Universal Sizing Formula?**
 A: Three principles from Ch. 4 of the textbook: start with just a few microservices, possibly one per bounded

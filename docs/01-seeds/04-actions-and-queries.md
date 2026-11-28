@@ -116,7 +116,7 @@ flowchart LR
 Totals: **19 actions** (14 HTTP, 3 event-driven, 1 agent tool, 1 CI) and **23 queries** (19 HTTP — of which 3 are
 internal — and 4 WebSocket channels).
 
-## Viva Notes
+## Common questions
 
 **Q: What is the difference between an action and a query?**
 A: An action changes state and may be rejected (place order). A query only reads (get portfolio) and is safe to

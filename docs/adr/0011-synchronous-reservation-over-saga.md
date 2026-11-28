@@ -94,7 +94,7 @@ sequenceDiagram
 order needed more than one other service (e.g. risk checks + fees + funds), the saga's decoupling would be worth its
 complexity.
 
-## Viva Notes
+## Common questions
 
 **Q: Why didn't you use a saga, which is the "microservices way"?**
 A: A saga trades simplicity and immediate feedback for availability decoupling. We have one dependency, a sub-second
@@ -110,6 +110,6 @@ A: An action that undoes an earlier step. Releasing a reservation when an order 
 by a crash, is our compensating action.
 
 **Q: Why the 60-second and 120-second numbers?** *(Rule changed by ADR-0017: at 120 s portfolio asks for an expiry
-instead of releasing; see its Viva Notes.)*
+instead of releasing; see its Common questions.)*
 A: The relay gives up publishing after 60 s; portfolio releases unconfirmed reservations after 120 s. Because 60 < 120,
 an order can never be matched after its reserved money was handed back.
