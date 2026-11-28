@@ -21,6 +21,13 @@ locals {
 resource "kubernetes_namespace_v1" "observability" {
   metadata {
     name = "observability"
+    # Pod Security (Phase 8, ADR-0022): privileged, on purpose. Grafana Alloy reads every pod's log files from the
+    # node (hostPath volumes), which even "baseline" refuses; warn and audit at baseline flag anything else.
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "privileged"
+      "pod-security.kubernetes.io/warn"    = "baseline"
+      "pod-security.kubernetes.io/audit"   = "baseline"
+    }
   }
 }
 
@@ -74,4 +81,34 @@ resource "helm_release" "alloy" {
   values     = [file("${local.values}/alloy.yaml")]
   wait       = true
   depends_on = [helm_release.loki]
+}
+
+# Pod Security for the namespaces Terraform doesn't create itself (Phase 8, ADR-0022).
+# traefik: privileged, on purpose: it binds the node's ports 80 and 8090 (hostPort) so phones reach the laptop,
+# which "baseline" refuses. local-path-storage (kind's volume provisioner): baseline, which it meets.
+resource "kubernetes_labels" "pod_security_traefik" {
+  api_version = "v1"
+  kind        = "Namespace"
+  metadata {
+    name = "traefik"
+  }
+  labels = {
+    "pod-security.kubernetes.io/enforce" = "privileged"
+    "pod-security.kubernetes.io/warn"    = "baseline"
+    "pod-security.kubernetes.io/audit"   = "baseline"
+  }
+  depends_on = [helm_release.traefik]
+}
+
+resource "kubernetes_labels" "pod_security_local_path" {
+  api_version = "v1"
+  kind        = "Namespace"
+  metadata {
+    name = "local-path-storage"
+  }
+  labels = {
+    "pod-security.kubernetes.io/enforce" = "baseline"
+    "pod-security.kubernetes.io/warn"    = "baseline"
+    "pod-security.kubernetes.io/audit"   = "baseline"
+  }
 }

@@ -16,6 +16,12 @@ terraform {
 resource "kubernetes_namespace_v1" "argocd" {
   metadata {
     name = "argocd"
+    # Pod Security "restricted", enforced: every Argo CD pod meets it (checked with a server dry run, Phase 8).
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "restricted"
+      "pod-security.kubernetes.io/warn"    = "restricted"
+      "pod-security.kubernetes.io/audit"   = "restricted"
+    }
   }
 }
 

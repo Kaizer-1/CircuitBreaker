@@ -11,9 +11,11 @@ template: any change (script, image, settings) makes a new Job, and Helm removes
     spec:
       enableServiceLinks: false
       restartPolicy: OnFailure
+      {{- with include "cb.restrictedPod" (dict "root" . "uid" 999) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: init
           image: {{ .Values.image }}
+          {{- with include "cb.restrictedContainer" . }}{{ . | nindent 10 }}{{- end }}
           # Waits for CQL, gives a cluster that still has the image's default superuser password the Secret's (once),
           # then creates keyspaces and roles (dev/cassandra/init-keyspaces.sh).
           command: [bash, /init/init-keyspaces.sh]

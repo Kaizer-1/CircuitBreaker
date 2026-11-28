@@ -36,9 +36,11 @@ spec:
       labels: {app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: circuitbreaker}
     spec:
       enableServiceLinks: false
+      {{- with include "cb.restrictedPod" (dict "root" . "uid" 999) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: postgres
           image: {{ .Values.image }}
+          {{- with include "cb.restrictedContainer" . }}{{ . | nindent 10 }}{{- end }}
           env:
             - name: POSTGRES_PASSWORD
               valueFrom: {secretKeyRef: {name: {{ .Values.global.secrets.postgresAdmin }}, key: password}}

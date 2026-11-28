@@ -24,3 +24,9 @@ variable "deny_egress" {
   type        = bool
   default     = false
 }
+
+variable "enforce_pod_security" {
+  description = "Refuse any pod that breaks Pod Security \"restricted\" (turn on after its data stores run restricted)."
+  type        = bool
+  default     = false
+}

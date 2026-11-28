@@ -62,3 +62,9 @@ variable "deny_egress_environments" {
   type        = list(string)
   default     = ["staging", "prod"]
 }
+
+variable "pod_security_enforce_environments" {
+  description = "Environments whose namespace enforces Pod Security \"restricted\" (Phase 8). Turn one on only after its global.yaml sets podSecurityRestricted and its data stores have restarted with it."
+  type        = list(string)
+  default     = []
+}

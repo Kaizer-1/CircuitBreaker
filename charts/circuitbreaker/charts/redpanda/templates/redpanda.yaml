@@ -44,11 +44,11 @@ spec:
       labels: {app.kubernetes.io/name: redpanda, app.kubernetes.io/part-of: circuitbreaker}
     spec:
       enableServiceLinks: false
-      securityContext:
-        fsGroup: 101 # the image's redpanda user can write the volume
+      {{- with include "cb.restrictedPod" (dict "root" . "uid" 101 "before" true) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: redpanda
           image: {{ .Values.image }}
+          {{- with include "cb.restrictedContainer" . }}{{ . | nindent 10 }}{{- end }}
           args:
             - redpanda
             - start

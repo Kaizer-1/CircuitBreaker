@@ -6,6 +6,9 @@ global:
   # Phase 8: deny outgoing connections except each component's own list (templates/_egress.tpl). Turned on per
   # environment in deploy/envs/<env>/global.yaml; Terraform's environment module adds the namespace's default deny.
   egressPolicies: false
+  # Phase 8: the data stores and their init jobs run as their image's user with Pod Security "restricted" settings
+  # (templates/_security.tpl). Per environment, because it restarts each data store once.
+  podSecurityRestricted: false
   # prod or staging; also the namespace (deploy/envs/<env>/global.yaml).
   environment: prod
   # One Argo CD Application per service renders this chart with global.only=<service> (ADR-0014).
