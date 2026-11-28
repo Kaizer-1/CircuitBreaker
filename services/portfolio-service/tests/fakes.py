@@ -129,6 +129,10 @@ class InMemoryTx:
     async def set_last_price(self, ticker: str, price_paise: int, at: str) -> None:
         self.s.last_prices[ticker] = price_paise
 
+    async def traded(self, kinds: Sequence[AccountKind]) -> set[str]:
+        with_settlement = {trader for (_, trader) in self.s.settlements}
+        return {a.trader_id for a in self.s.accounts.values() if a.kind in kinds} & with_settlement
+
     async def add_settlement(self, **row: Any) -> None:
         key = (row["trade_id"], row["trader_id"])
         assert key not in self.s.settlements  # PRIMARY KEY (trade_id, trader_id)

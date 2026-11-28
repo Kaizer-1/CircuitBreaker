@@ -99,7 +99,10 @@ export function useMarkets(token: string | null): Record<Ticker, [MarketView, St
 
 export interface Board {
   asOf: string
+  /** Traders with at least one trade, ranked. */
   entries: LeaderboardEntry[]
+  /** Joined but not traded yet: counted, not ranked (portfolio spec 1.2.0). */
+  notYetTraded: number
 }
 
 /** Q-11, the human traders ranked by net worth, polled every 2 s (the service recomputes it at
@@ -117,7 +120,11 @@ export function useLeaderboard(
     const load = () =>
       api
         .leaderboard(token, limit)
-        .then((b) => !stop && setBoard({ asOf: b.as_of, entries: b.entries }))
+        .then(
+          (b) =>
+            !stop &&
+            setBoard({ asOf: b.as_of, entries: b.entries, notYetTraded: b.not_yet_traded_count }),
+        )
         .catch(() => {})
     void load()
     const id = window.setInterval(load, everyMs)

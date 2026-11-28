@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CircuitBreaker public API (api-gateway)
-  version: 1.2.0
+  version: 1.3.0
   summary: The single public entry point used by the web app and the bots.
   description: |
     Owned by the **API Team** (MD Asif Ali) — the system's boundary API: consumers call it and never call
@@ -516,7 +516,7 @@ paths:
       summary: Get the leaderboard
       x-seeds-id: Q-11
       x-upstream: portfolio-service
-      description: '**Q-11** — Proxied to portfolio-service. Any role.'
+      description: '**Q-11** — Proxied to portfolio-service. Any role. Only traders with a trade are ranked; the rest are counted (`not_yet_traded_count`, since 1.3.0).'
       parameters:
         - $ref: './shared/common.yaml#/components/parameters/CorrelationId'
         - $ref: './shared/common.yaml#/components/parameters/Limit'

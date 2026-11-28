@@ -66,7 +66,7 @@ order-service does not answer, it tries again next cycle.
 
 Postgres database `portfolio` (schema: [`src/portfolio_service/migrations/`](src/portfolio_service/migrations/), applied
 at start-up, recorded in `schema_migrations`): `accounts`, `holdings`, `reservations` (with `confirmed` and
-`expiry_requested_at`), `settlements`, `last_prices`, `processed_events`, and `chaos_faults` (chaos's "database
+`expiry_requested_at`), `settlements` (indexed by trader for the leaderboard), `last_prices`, `processed_events`, and `chaos_faults` (chaos's "database
 degraded" switch, below).
 
 ## Events
@@ -90,7 +90,10 @@ Q-09 `GET /v1/portfolio` (`X-Trader-Id` from the gateway), WebSocket Q-10 `/v1/w
 [`api/portfolio-service.yaml`](../../api/portfolio-service.yaml). Settlement (A-09) is event-driven.
 
 **The leaderboard (Q-11)** ranks by net worth marked to market exactly as Q-09 values a portfolio (`domain/rules.py`
-`net_worth`, shared by both): cash plus every share at the last traded price, reserved ones included. Humans only by
+`net_worth`, shared by both): cash plus every share at the last traded price, reserved ones included. Only accounts
+with at least one settlement are ranked; the others are counted in `not_yet_traded_count` (`split_by_trading`; spec
+1.2.0, owner's decision 2026-11-28: a newcomer is worth exactly their starting money, so ranking everyone put every
+newcomer in one tie at the top). The index `settlements_by_trader` (migration 004) keeps that check cheap. Humans only by
 default, bots with `include_bots=true`, load-test accounts never. Ties share a rank and the next one skips (1, 1, 3),
 listed by nickname A to Z. `application/leaderboard.py` recomputes at most every 2 seconds per replica and audience;
 callers that arrive together wait for one computation. The presenter dashboard polls it every 2 seconds.

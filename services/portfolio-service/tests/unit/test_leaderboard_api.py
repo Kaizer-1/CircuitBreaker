@@ -108,18 +108,26 @@ async def _accounts(service: PortfolioService) -> list[Any]:
         return [a for a, _ in await tx.standings(list(AccountKind))]
 
 
-def test_only_humans_are_ranked_by_default_and_load_accounts_never(
-    client: TestClient, service: PortfolioService
+def test_only_traders_who_have_traded_are_ranked_the_rest_are_counted(
+    client: TestClient, service: PortfolioService, monotonic: Clock
 ) -> None:
-    join(service, "Meera")
+    meera = join(service, "Meera")
     join(service, "Raju")
+    nobody = board(client)
+    assert (nobody["entries"], nobody["not_yet_traded_count"]) == ([], 2)  # both just joined
+
+    buy_from_a_bot(service, meera, 1, 10, 24_500)
+    monotonic.now += 2.0  # past the 2-second cache
     humans = board(client)
+    assert [(e["rank"], e["nickname"]) for e in humans["entries"]] == [(1, "Meera")]
     assert {e["kind"] for e in humans["entries"]} == {"HUMAN"}
-    assert [e["rank"] for e in humans["entries"]] == [1, 1]  # both still at ₹1,00,000
+    assert humans["not_yet_traded_count"] == 1  # Raju
+
     everyone = board(client, include_bots="true", limit=100)
     kinds = [e["kind"] for e in everyone["entries"]]
-    assert kinds.count("BOT") == 20 and kinds.count("HUMAN") == 2
-    assert "LOAD" not in kinds
+    assert kinds.count("BOT") == 1 and kinds.count("HUMAN") == 1  # bot-01 sold to Meera
+    assert everyone["not_yet_traded_count"] == 19 + 1  # the other bots, and Raju
+    assert "LOAD" not in kinds  # load-test accounts are neither ranked nor counted
 
 
 def test_a_price_move_changes_the_board_on_the_next_refresh(
@@ -128,13 +136,15 @@ def test_a_price_move_changes_the_board_on_the_next_refresh(
     meera, raju = join(service, "Meera"), join(service, "Raju")
     buy_from_a_bot(service, meera, 1, 100, 24_500)  # Meera holds 100 CALVERA bought at ₹245.00
     first = board(client)
-    assert [(e["rank"], e["nickname"]) for e in first["entries"]] == [(1, "Meera"), (1, "Raju")]
+    assert [(e["rank"], e["nickname"]) for e in first["entries"]] == [(1, "Meera")]
+    assert first["not_yet_traded_count"] == 1
 
     buy_from_a_bot(service, raju, 10, 1, 26_000)  # a trade moves the last price to ₹260.00
     assert board(client) == first  # within 2 s: the same answer, same as_of
     monotonic.now += 2.0
     moved = board(client)
     assert [(e["rank"], e["nickname"]) for e in moved["entries"]] == [(1, "Meera"), (2, "Raju")]
+    assert moved["not_yet_traded_count"] == 0
     top = moved["entries"][0]
     assert top["net_worth_paise"] == 10_000_000 - 100 * 24_500 + 100 * 26_000
     assert top["pnl_percent"] == 1.5
@@ -144,8 +154,10 @@ def test_a_price_move_changes_the_board_on_the_next_refresh(
 
 def test_the_limit_is_checked_and_applied(client: TestClient, service: PortfolioService) -> None:
     for n in range(5):
-        join(service, f"trader_{n}")
-    assert len(board(client, limit=3)["entries"]) == 3
+        buy_from_a_bot(service, join(service, f"trader_{n}"), 10 * n + 1, 1, 24_500)
+    limited = board(client, limit=3)
+    assert len(limited["entries"]) == 3
+    assert limited["not_yet_traded_count"] == 0  # the count ignores the limit
     assert len(board(client)["entries"]) == 5  # default 20
     assert client.get("/v1/leaderboard", params={"limit": 0}).status_code == 422
     assert client.get("/v1/leaderboard", params={"limit": 101}).status_code == 422
