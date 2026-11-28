@@ -236,7 +236,9 @@ A declined proposal emits `RemediationDeclined` with `declined_by: "guardrail"` 
 The `sre-agent` ServiceAccount may **only**: `get`/`list`/`patch` Deployments, `get`/`patch` `deployments/scale`,
 `get`/`list` ReplicaSets and Pods (for history and status) — in its own namespace. It may **not** delete anything,
 read Secrets, exec into pods, or touch StatefulSets (data stores). Even a bug in the guardrails cannot exceed these
-permissions.
+permissions. `make k8s-check c=rbac` proves it as the account itself (`kubectl auth can-i --as`): allowed what its
+tools need, refused delete, exec, Secrets, StatefulSets, RoleBindings and the other namespace (Phase 8,
+[ADR-0022](../adr/0022-kubernetes-security-hardening.md)).
 
 **The network limits it too** (Phase 8, [ADR-0022](../adr/0022-kubernetes-security-hardening.md)): its pod may
 connect only to DNS, its keyspace, Redpanda, Prometheus, Loki, Argo CD's server, the API server, and public addresses
