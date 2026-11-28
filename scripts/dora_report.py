@@ -93,8 +93,26 @@ def landed_on_main(sha: str) -> str | None:
         full = git("rev-parse", f"{sha}^{{commit}}").strip()
     except subprocess.CalledProcessError:
         return None
-    path = git("rev-list", "--first-parent", "--ancestry-path", f"{full}..main").split()
-    return path[-1] if path else full  # empty: the commit itself is on main's first-parent line
+    line = list(reversed(git("rev-list", "--first-parent", "main").split()))  # oldest first
+    if full in line:
+        return full  # built from main itself (CI builds each merge commit)
+
+    def contains(commit: str) -> bool:
+        is_ancestor = ["git", "merge-base", "--is-ancestor", full, commit]
+        return subprocess.run(is_ancestor, cwd=ROOT, check=False).returncode == 0
+
+    # Once a commit of main's first-parent line contains `full`, every later one does too, so
+    # the PR merge that brought it in is the first one that does: a binary search finds it.
+    lo, hi = 0, len(line) - 1
+    if not contains(line[hi]):
+        return None
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if contains(line[mid]):
+            hi = mid
+        else:
+            lo = mid + 1
+    return line[lo]
 
 
 def pr_number(merge: str) -> str:
@@ -112,7 +130,7 @@ def prod_releases() -> list[Release]:
         release = Release(commit[:7], pr_number(commit), at.isoformat(), changed)
         for service, tag in changed.items():
             source = landed_on_main(tag)
-            if source:
+            if source and source != commit:  # same merge: code and its first deploy together
                 release.lead_time_hours[service] = round(
                     (at - when(source)).total_seconds() / 3600, 2
                 )
@@ -269,18 +287,21 @@ def main() -> None:
     row(
         "Lead time, code on `main` → prod release merge (hours)",
         describe(leads),
-        "Includes the wait for a person to promote and merge; Argo CD then syncs in about a minute",
+        "Includes the wait for a person to promote and merge; Argo CD then syncs in about a minute."
+        " A release whose code came in the same merge (the first GitOps deploy) has none",
     )
     row(
         "Change failure rate",
         f"{len(prod_reverts)} reverts of {len(rel)} releases",
         "A prod incident within 1 h is the other half of the definition: see the incidents line",
     )
-    row(
-        "Independent deploy ratio (one service per release)",
-        f"{single} of {len(rel)}",
-        "Each release so far promoted all nine at once",
-    )
+    partial = [r for r in rel if 1 < len(r.services) < len(SERVICES)]
+    whole = sum(1 for r in rel if len(r.services) == len(SERVICES))
+    note = f"{whole} promoted all nine services"
+    if partial:
+        named = "; ".join(f"{r.pr}: {', '.join(sorted(r.services))}" for r in partial)
+        note += f"; {len(partial)} promoted a subset ({named})"
+    row("Independent deploy ratio (one service per release)", f"{single} of {len(rel)}", note)
 
     table("Metric", "Staging", "Notes")
     per_day = ", ".join(f"{d} {n}" for d, n in sorted(staging_days.items()))

@@ -160,8 +160,8 @@ coordination *now*?
 
 **What does cost coordination: the copied runtime.** The shared plumbing (`runtime/`: Kafka, events, logging,
 metrics) is copied into every service and kept identical by a drift check, instead of being a shared library. That
-keeps services independent at run time, but a fix to it is one pull request touching all eight. Measured over the 24
-merged pull requests: 11 touched more than one service folder (46%, against the roadmap's target of under 20%;
+keeps services independent at run time, but a fix to it is one pull request touching all eight. Measured over the 26
+merged pull requests: 12 touched more than one service folder (46%, against the roadmap's target of under 20%;
 [measuring progress](../09-measuring-progress.md)), mostly phase-sized pull requests and runtime changes. The step
 that would reduce this coordination is publishing `runtime/` as a versioned internal package, so each service picks
 up a fix when it next releases. That is the next re-sizing move we would make; the service boundaries themselves
