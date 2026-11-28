@@ -2422,8 +2422,59 @@ def inject_log_lines(env: str) -> None:
     kubectl("exec", "-n", env, "deploy/order-service", "--", "sh", "-c", script, check=False)
 
 
+AGENT_EGRESS = "sre-agent-egress"
+
+
 def block_internet(env: str, on: bool) -> None:
-    """Only the agent's pod loses the internet (OpenRouter, GitHub); the cluster stays reachable."""
+    """Only the agent's pod loses the internet (OpenRouter, GitHub); the cluster stays reachable.
+
+    With egress policies on (Phase 8), the agent's own policy allows public addresses on 443, and
+    policies only ever add permissions: so the run takes that rule out of the agent's policy and
+    puts the saved policy back afterwards (Argo CD shows it OutOfSync meanwhile; self-heal is off).
+    Without them, a policy of its own limits the agent's pod to private addresses.
+    """
+    agent = kubectl(
+        "get", "networkpolicy", AGENT_EGRESS, "-n", env, "--ignore-not-found", "-o", "json"
+    )
+    if agent.strip():
+        saved = ROOT / "build" / "agent" / f"{env}-{AGENT_EGRESS}.json"
+        if on:
+            policy = json.loads(agent)
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(agent)
+            policy["spec"]["egress"] = [
+                rule
+                for rule in policy["spec"]["egress"]
+                if not any(
+                    t.get("ipBlock", {}).get("cidr") == "0.0.0.0/0" for t in rule.get("to", [])
+                )
+                or any(p.get("port") == 6443 for p in rule.get("ports", []))  # keep the API server
+            ]
+            kubectl("replace", "-f", "-", input_text=json.dumps(policy))
+        elif saved.exists():
+            policy = json.loads(saved.read_text())
+            policy["metadata"].pop("resourceVersion", None)
+            kubectl("replace", "-f", "-", input_text=json.dumps(policy))
+            saved.unlink()
+            # The rules are back, but Argo CD counts a replaced object as changed:
+            # let it re-apply Git.
+            if kubectl(
+                "get", "application", f"sre-agent-{env}", "-n", "argocd", check=False
+            ).strip():
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/k8s.py",
+                        "sync",
+                        "--env",
+                        env,
+                        "sre-agent",
+                        "--apply",
+                    ],
+                    cwd=ROOT,
+                    check=False,
+                )
+        return
     if not on:
         kubectl(
             "delete", "networkpolicy", NO_INTERNET, "-n", env, "--ignore-not-found", check=False
