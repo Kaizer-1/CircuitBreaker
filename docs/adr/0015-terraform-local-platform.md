@@ -130,7 +130,7 @@ infra/
   shared storage.
 - ❌ Fewer "cloud" resources to show. The optional LocalStack module can still demonstrate them.
 
-## Viva Notes
+## Common questions
 
 **Q: Why one kind node and not three?**
 A: Each extra node cost about 280 MiB and another copy of every image, and all nodes run in the same Docker VM on one

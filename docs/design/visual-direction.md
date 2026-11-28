@@ -230,7 +230,7 @@ hero price and the watchlist carry the room, the rest is for people near the fro
 | Weak projector | Best | Weakest | Middle |
 | Fit with Phase 7's chaos panel and incident feed | Needs care (alerts on paper) | Good (amber alarm boards) | Best (it is already an ops screen) |
 
-## Viva Notes
+## Common questions
 
 **Q: What are tabular figures and why do they matter here?**
 A: Digits that all have the same width. Prices change many times a second; with proportional digits the columns would

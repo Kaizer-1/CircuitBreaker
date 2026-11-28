@@ -31,7 +31,7 @@ Conversion to rupees happens only in the UI, for display. Percentages (P&L %) ar
 - ❌ UI must format paise as rupees (Indian grouping: 1,00,000).
 - ❌ Division (averages, P&L %) must be rounded explicitly — rule: average prices round half-up to the nearest paisa.
 
-## Viva Notes
+## Common questions
 
 **Q: Why not floats for money?**
 A: Floats can't represent 0.05 exactly, so totals drift and comparisons fail. Integers are exact.

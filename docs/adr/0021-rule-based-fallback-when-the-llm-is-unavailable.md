@@ -99,7 +99,7 @@ which is why it stays "auto". The retried answer is the model's decision, record
 counts answers that needed a second try (`model_runs_on_second_try`) and fails if any run ends without a usable
 answer.
 
-## Viva Notes
+## Common questions
 
 **Q: Isn't a rule-based fallback exactly the "if-else ops script" the LLM was meant to replace?**
 A: It is a safety net, not the agent. The model still decides whenever it can, and explains in its own words. The

@@ -955,7 +955,7 @@ notice.
 Note what is **absent**: `sre-agent` consumes nothing from `chaos-service`, and nobody consumes `orders.v1` except
 the matching engine.
 
-## Viva Notes
+## Common questions
 
 **Q: What is in an event envelope and why have one?**
 A: Standard fields — `event_id`, `event_type`, `event_version`, `occurred_at`, `producer`, `correlation_id`,

@@ -44,7 +44,7 @@ way to deploy 8 services + data stores consistently.
 - ❌ Push-based CD needs cluster credentials in CI (here, an ephemeral kind cluster inside the runner). *(Removed by
   ADR-0014: CI no longer deploys.)*
 
-## Viva Notes
+## Common questions
 
 **Q: Why kind and not a cloud cluster?**
 A: Zero cost and the same Kubernetes API. Everything we do (Helm, rollouts, RBAC) would work on EKS with only

@@ -35,7 +35,7 @@ Details: [04-event-sourcing-and-cqrs.md](../03-architecture/04-event-sourcing-an
 - ❌ Requires snapshots, sequence management and careful "store then publish" logic.
 - ❌ Requires a single writer per ticker (one engine replica) — see ADR-0007 limits and the sizing doc.
 
-## Viva Notes
+## Common questions
 
 **Q: What exactly is stored and how is the book rebuilt?**
 A: Every `OrderAccepted`, `TradeExecuted`, `OrderCancelled`, `OrderCancelRejected` with a sequence number. To rebuild,

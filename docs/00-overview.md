@@ -314,7 +314,7 @@ Terms are grouped by topic. Every document uses these exact meanings.
 | **Cooldown** | A waiting period after an action during which the agent may not act again on the same service. |
 | **Blast radius** | How much of the system an action could damage if it goes wrong. |
 
-## Viva Notes
+## Common questions
 
 **Q: In one sentence, what is CircuitBreaker?**
 A: A self-healing simulated stock exchange built as microservices, where humans and bots trade live, every

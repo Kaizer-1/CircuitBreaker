@@ -266,7 +266,7 @@ them (policy P-03 retention, [event sourcing](../03-architecture/04-event-sourci
 - ❌ Cancels and expiry requests have no time limit, so after a long outage the relay re-reads every minute partition
   that still holds a row on each pass until it is sent. That is the price of never giving up on money.
 
-## Viva Notes
+## Common questions
 
 **Q: What was wrong with releasing orphaned reservations after 120 s?**
 A: A timer only knows how long it has waited, not what the engine decided. If the engine was down, or crashed after

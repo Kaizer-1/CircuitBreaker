@@ -34,7 +34,7 @@ at-least-once delivery and idempotent consumers. Services use standard Kafka cli
 - ❌ At-least-once delivery means duplicates; every consumer must be idempotent.
 - ❌ One more stateful component to operate; retention is only 7 days, so the permanent history lives in Cassandra.
 
-## Viva Notes
+## Common questions
 
 **Q: Why Redpanda instead of Kafka?**
 A: Same API and semantics, much lighter to run (one binary, no JVM). Our code uses standard Kafka clients, so we could

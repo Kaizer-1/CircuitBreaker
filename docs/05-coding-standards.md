@@ -348,7 +348,7 @@ if you enable the optional module. `make doctor` checks all of this.
 | `make sync env=staging` | Ask Argo CD to refresh and sync now (instead of waiting for its poll) |
 | `make promote s=<service>` | Open a PR copying the service's staging image tag to `deploy/envs/prod/` |
 
-## Viva Notes
+## Common questions
 
 **Q: Why doesn't order-service's readiness wait for its Kafka consumer?**
 A: Readiness answers "can this pod serve requests correctly?". order-service reads and writes orders in Cassandra

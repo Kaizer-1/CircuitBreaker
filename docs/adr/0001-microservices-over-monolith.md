@@ -33,7 +33,7 @@ its data and communicating through versioned HTTP APIs and events. Sizing is jus
 - ❌ Harder local development — mitigated by Docker Compose and a shared Helm sub-chart.
 - ❌ Requires good observability to debug — addressed in ADR-0008.
 
-## Viva Notes
+## Common questions
 
 **Q: Isn't "monolith first" the usual advice?**
 A: Yes, when the domain is unclear. Here event storming gave us clear boundaries up front, and the course and the

@@ -77,7 +77,7 @@ hooks. It cannot touch a StatefulSet, so the data stores are out of reach by per
   apart.
 - ❌ A reset can undo the agent's scale-up. Accepted: it is a presenter's control for rehearsals, shown on the feed.
 
-## Viva Notes
+## Common questions
 
 **Q: Why doesn't chaos-service just generate the traffic spike itself?**
 A: The spike is a panic sell, and selling needs the bots' accounts. Giving chaos-service the bot secret would let it

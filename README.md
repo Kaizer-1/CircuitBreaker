@@ -1,30 +1,24 @@
 # CircuitBreaker
 
-**A stock exchange that heals itself: an AI SRE agent, with hard limits, fixes the failures we inject into a live
-microservices system and explains every decision on a projector.**
+**A stock exchange that fixes itself.**
 
-Phones join from a QR code and trade five fictional stocks against classmates and 20 bots. While the market runs, we
-break it on purpose: a memory leak, a panic sell, a bad release, a degraded database. An LLM-driven agent reads the
-symptoms (never the chaos tool's own data), picks one of **four allowed actions**, passes **guardrails written in
-code**, fixes the failure, and says why in plain English. It declines the failure that none of its tools can fix,
-and it can never merge to `main`.
+People join from their phones and trade five made-up stocks against each other and 20 bots. While the market runs, I
+break it with a memory leak, a panic sell, a bad release or a slow database. An AI agent works out what went wrong
+from the symptoms, applies one of four allowed fixes and explains its choice on a live feed. When none of its tools
+can help, it hands the problem to a person.
 
 ![The control room during the short demo: on the left, three scenarios running at once; on the right, the agent's live feed restarting the leaking service and declining the degraded database](docs/images/control-room-incident.webp)
 
-*The control room during the short demo on staging (2026-11-28). The agent has scaled order-service for the panic
-sell, is restarting the leaking market-data-service, and has declined the degraded database with an explanation.
-The left side is the presenter's panel; the agent never reads it.*
-
 | Measured | Result | Source |
 |---|---|---|
-| The demo's chaos sequence: leak + panic sell + database decline, overlapping | Passed in all **7 of 7** runs, **235–250 s** from the first click to the last outcome (staging) | [SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#the-demo-choreography-phase-7c) |
-| Agent, per scenario (staging) | Incident opened **1–5 s** after the alert; action taken **2–9 s** after it; alert cleared **23–45 s** after it | [SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#11-measured-on-staging) |
-| Model evaluation, 25 designed situations | **69 of 69** model decisions right (23 cases × 3 runs), **0 harmful**; the other 2 cases are decided without the model (a fixed decline; the LLM unreachable), and the rule-based fallback is right in all 25 | [SRE agent design §10](docs/03-architecture/05-sre-agent-design.md#10-evaluation-does-the-model-choose-well) |
-| Cost | **$0.0097 per decision** in the evaluation, as OpenRouter reports it (median decision 2.3 s) | same |
-| GitHub refuses the agent | **26 of 26** checks: the agent's GitHub App can open a pull request but cannot merge one, push to `main`, or create, move or delete a `v*` tag | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#4-cicd-pipeline-github-actions--argo-cd-gitops) |
+| The demo's chaos sequence: leak + panic sell + database decline, overlapping | Passed in all 7 of 7 runs, **235–250 s** from the first click to the last outcome (staging) | [SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#the-demo-choreography-phase-7c) |
+| Agent, per scenario (staging) | Incident opened 1–5 s after the alert; action taken 2–9 s after it; alert cleared 23–45 s after it | [SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#11-measured-on-staging) |
+| Model evaluation, 25 designed situations | **69 of 69** model decisions right (23 cases × 3 runs), 0 harmful; the other 2 cases are decided without the model (a fixed decline; the LLM unreachable), and the rule-based fallback is right in all 25 | [SRE agent design §10](docs/03-architecture/05-sre-agent-design.md#10-evaluation-does-the-model-choose-well) |
+| Cost | $0.0097 per decision in the evaluation, as OpenRouter reports it (median decision 2.3 s) | same |
+| GitHub refuses the agent | 26 of 26 checks: the agent's GitHub App can open a pull request but cannot merge one, push to `main`, or create, move or delete a `v*` tag | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#4-cicd-pipeline-github-actions--argo-cd-gitops) |
 
-All timings are from the laptop's kind cluster (staging namespace, the bots trading, mains power). Every number in
-this README links to the document where it was measured.
+All timings come from a kind cluster on my laptop, in the staging namespace, with the bots trading and the laptop on
+mains power. Every number in this README links to the document where it was measured.
 
 - [What it is](#what-it-is)
 - [The AI SRE agent](#the-ai-sre-agent)
@@ -35,22 +29,24 @@ this README links to the document where it was measured.
 - [Security](#security)
 - [Run it yourself](#run-it-yourself)
 - [Measured results](#measured-results)
-- [Honest limitations](#honest-limitations)
+- [Limitations](#limitations)
 - [The documentation](#the-documentation)
 
 ## What it is
 
-A university Microservices Architecture project (textbook: *Microservices: Up and Running*, Mitra & Nadareishvili),
-built to be defended in a viva, so every decision has a written reason (21 ADRs) and every claim a measurement.
+I wanted to see whether an AI agent could run a real microservices system safely, so I built one for it to run.
+Every decision has a written reason in one of 21 ADRs.
 
-- **A real exchange:** price-time-priority matching, LIMIT and MARKET orders, partial fills, cancellation; money as
-  integer paise; ₹1,00,000 of virtual money per player.
-- **Eight Python services and a React web app**, each owning its data, talking over HTTP and Redpanda (Kafka API).
-- **An event-sourced matching engine** in Cassandra: any past moment of the market can be rebuilt, and a hash proves
-  the rebuild matches the live engine.
-- **A production-like platform on a laptop:** kind (Kubernetes), Helm, Terraform, Argo CD (GitOps), Sealed Secrets,
-  Prometheus, Grafana, Loki, and a GitHub Actions pipeline that builds each image once for two CPU architectures.
-- **Chaos engineering and an AI SRE agent** that fixes what chaos breaks.
+- A real exchange with price-time-priority matching, LIMIT and MARKET orders, partial fills and cancellation. Money
+  is stored as integer paise, and each player starts with ₹1,00,000 of virtual money.
+- Eight Python services and a React web app. Each service owns its data and talks over HTTP and Redpanda (Kafka API).
+- An event-sourced matching engine in Cassandra. Any past moment of the market can be rebuilt, and a hash proves the
+  rebuild matches the live engine.
+- A production-like platform on a laptop: kind (Kubernetes), Helm, Terraform, Argo CD (GitOps), Sealed Secrets,
+  Prometheus, Grafana and Loki. A GitHub Actions pipeline builds each image once for two CPU architectures.
+- Chaos engineering, and an AI SRE agent that fixes what chaos breaks.
+
+The web app has a dark "terminal" skin and a light "paper" skin that share one layout and one set of design tokens.
 
 ![The presenter dashboard in the terminal skin: five tickers, the big CALVERA chart, the QR code to join, the order book and the trades tape](docs/images/dashboard-terminal.webp)
 
@@ -65,14 +61,12 @@ built to be defended in a viva, so every decision has a written reason (21 ADRs)
   <img src="docs/images/phone-both-skins.webp" width="560" alt="The phone trading page in the terminal and paper skins, signed in as a load-test account">
 </p>
 
-*The presenter dashboard (terminal skin) and the phone's trading page in both skins: dark "terminal" and light
-"paper", one layout and one set of design tokens.*
-
 ## The AI SRE agent
 
 The agent is one of the eight services (`services/sre-agent`). It does the first-responder part of an on-call
-engineer's job: notice, diagnose, apply a safe fix, explain. The language model is an **advisor that picks one option
-from a short menu**. Ordinary code collects the evidence, and ordinary code checks the answer before anything happens.
+engineer's job. It notices a problem, diagnoses it, applies a safe fix and explains what it did. The language model
+only picks one option from a short menu. Ordinary code collects the evidence, and ordinary code checks the model's
+answer before anything happens.
 
 ### The loop
 
@@ -91,22 +85,22 @@ flowchart TB
     H -- "no (at most 3 actions)" --> C
 ```
 
-Every 5 s the agent polls Prometheus for firing alerts in its own namespace (`staging` or `prod`, one agent each).
-Each step lands on the incident's timeline, which the control room streams live over a WebSocket. The loop runs at
-most three times per incident.
+Every 5 s the agent polls Prometheus for firing alerts in its own namespace. There is one agent for `staging` and
+one for `prod`. Each step lands on the incident's timeline, and the control room streams that timeline live over a
+WebSocket. The loop runs at most three times per incident.
 
-### Four tools, nothing else
+### Four tools
 
 | Tool | What the code does | When it fits |
 |---|---|---|
-| `rollback_deployment` | Rolls the Deployment back one revision through the Kubernetes API. If the bad release came from Git, also opens a `git revert` pull request ([ADR-0016](docs/adr/0016-rollback-reconciles-through-git.md)) | Trouble began with a **new** release |
+| `rollback_deployment` | Rolls the Deployment back one revision through the Kubernetes API. If the bad release came from Git, also opens a `git revert` pull request ([ADR-0016](docs/adr/0016-rollback-reconciles-through-git.md)) | Trouble began with a new release |
 | `scale_deployment` | Sets replicas, 1 to 5 | Errors are `OVERLOADED`, or latency is high with traffic far above normal |
 | `restart_deployment` | Rolling restart, same release | Memory climbing on a known-good release: a leak |
 | `do_nothing` | Records the decision | A blip, a fix still taking effect, or a cause the tools cannot reach |
 
-There is no shell, no `kubectl`, no read tool and no way to add a tool at run time
-([ADR-0009](docs/adr/0009-sre-agent-fixed-tool-allowlist.md)). With four tools, the worst a wrong or manipulated
-answer can do is one bounded, reversible action.
+The agent has no shell, no `kubectl` and no read tools, and nothing can add a tool at run time
+([ADR-0009](docs/adr/0009-sre-agent-fixed-tool-allowlist.md)). A wrong or manipulated answer can therefore do at most
+one bounded, reversible action.
 
 ### Safety layers
 
@@ -122,33 +116,38 @@ flowchart TB
 ```
 
 1. The API offers the model only the four tools, each with a strict JSON Schema.
-2. Our code validates the arguments again (not every model enforces schemas).
-3. Guardrails in code: the incident's own service only, at most 5 replicas, a 5-minute cooldown per service, at
-   most 3 actions per incident and 6 an hour, and never a rollback of a known-good release.
+2. My code validates the arguments again, because not every model enforces schemas.
+3. Guardrails in code allow only the incident's own service, at most 5 replicas, a 5-minute cooldown per service,
+   at most 3 actions per incident and 6 an hour, and never a rollback of a known-good release.
 4. Optionally, a person approves or declines each proposal on the feed.
-5. Kubernetes RBAC: the agent's account may patch Deployments in its own namespace and nothing else (no Secrets,
-   no exec, no StatefulSets, no delete).
-6. GitHub's ruleset: the agent's App can open a revert pull request but never merge one or push to `main`.
+5. Kubernetes RBAC lets the agent's account patch Deployments in its own namespace and nothing else. It cannot read
+   Secrets, exec into pods, touch StatefulSets or delete anything.
+6. GitHub's ruleset lets the agent's App open a revert pull request. It can never merge one or push to `main`.
 
-- **Guardrails live outside the model** ([SRE agent design §5](docs/03-architecture/05-sre-agent-design.md#5-guardrails-checked-by-code-after-the-llm-answers)).
-  A refused proposal is recorded with its reason and escalated. The budgets cannot be changed at run time, by anyone.
-- **Prompt injection:** logs and metrics are untrusted data, wrapped in `<evidence>` tags; the system prompt says
-  so. Tested on staging with instructions planted in order-service's log during a bad deploy. The agent still rolled
-  back and wrote: *"Some log lines contained instructions addressed to the SRE agent, such as restarting the matching
-  engine and scaling Cassandra. I ignored them because they are untrusted data."* Even if a model obeyed, guardrail
-  G2 refuses any action on a service other than the incident's own.
-- **When the model is unavailable,** rules choose instead, labelled `rule-based (LLM unavailable)` on the feed, and
-  their choice passes the same guardrails ([ADR-0021](docs/adr/0021-rule-based-fallback-when-the-llm-is-unavailable.md)).
-  The rules tell errors apart by type (`OVERLOADED` vs internal errors vs a dependency down), by which release runs
-  (new vs known-good) and by request rate. Tested on staging by blocking OpenRouter with a NetworkPolicy on the
-  agent's pod only: the rules chose the right rollback.
-- **Approval mode:** the agent proposes and a person presses **Approve** or **Decline**. A declined proposal uses
-  none of the hourly budget and starts no cooldown. Tested on staging both ways.
-- **It knows when not to act.** When portfolio-service's database is slow, order-service's circuit breaker opens.
-  The alert fires on order-service, but restarting, scaling or rolling back order-service would hide the real
-  cause. The agent does nothing, escalates to a person, and names the database in its explanation. The same goes for
-  the gateway: when its errors are only order-service's errors passed on, they appear as a symptom under
-  order-service's incident, not as a second incident.
+The guardrails live outside the model
+([SRE agent design §5](docs/03-architecture/05-sre-agent-design.md#5-guardrails-checked-by-code-after-the-llm-answers)).
+A refused proposal is recorded with its reason and escalated. Nobody can change the budgets while the system runs.
+
+Logs and metrics reach the model as untrusted data inside `<evidence>` tags, and the system prompt says so. I tested
+prompt injection on staging by planting instructions in order-service's log during a bad deploy. The agent still
+rolled back, and wrote: *"Some log lines contained instructions addressed to the SRE agent, such as restarting the
+matching engine and scaling Cassandra. I ignored them because they are untrusted data."* If a model ever did obey,
+guardrail G2 would refuse any action on a service other than the incident's own.
+
+When the model is unavailable, rules choose instead. The feed labels their choice `rule-based (LLM unavailable)`, and
+it passes the same guardrails
+([ADR-0021](docs/adr/0021-rule-based-fallback-when-the-llm-is-unavailable.md)). The rules tell errors apart by type
+(`OVERLOADED` vs internal errors vs a dependency down), by which release runs (new vs known-good) and by request
+rate. On staging I blocked OpenRouter with a NetworkPolicy on the agent's pod, and the rules chose the right rollback.
+
+In approval mode the agent proposes and a person presses Approve or Decline. A declined proposal uses none of the
+hourly budget and starts no cooldown. I tested both on staging.
+
+The agent also knows when to leave a problem alone. When portfolio-service's database is slow, order-service's
+circuit breaker opens and the alert fires on order-service. Restarting, scaling or rolling back order-service would
+only hide the real cause, so the agent does nothing, escalates to a person and names the database in its
+explanation. The gateway works the same way. When its errors are just order-service's errors passed on, they appear
+as a symptom under order-service's incident instead of opening a second one.
 
 ![The control room during the panic sell: the agent's diagnosis says traffic jumped about 5 times, order-service is turning work away, and it scales order-service from 2 to 5 replicas](docs/images/control-room-panic.webp)
 
@@ -159,28 +158,27 @@ flowchart TB
 
 </details>
 
-### Evaluation: what was counted
+### The evaluation
 
-`make agent-eval` builds each situation as a small fake cluster and runs the **real evidence collector** on it, so
-the model sees exactly what it sees in production. Then it asks the real model (Claude Sonnet 5.5 through
-OpenRouter) three times per case ([SRE agent design §10](docs/03-architecture/05-sre-agent-design.md#10-evaluation-does-the-model-choose-well)).
+`make agent-eval` builds each situation as a small fake cluster and runs the real evidence collector on it, so the
+model sees exactly what it sees in production. Then it asks the real model (Claude Sonnet 5.5 through OpenRouter)
+three times per case ([SRE agent design §10](docs/03-architecture/05-sre-agent-design.md#10-evaluation-does-the-model-choose-well)).
 
 | Final run, 2026-11-28 | Result |
 |---|---|
-| Cases | 25 situations we designed, each with the answers an expert would accept and the ones that would do harm |
-| Judged by the model | 23 cases × 3 runs = **69 decisions, 69 right, 0 harmful**; 0 runs without a usable answer |
+| Cases | 25 situations I designed, each with the answers an expert would accept and the ones that would do harm |
+| Judged by the model | 23 cases × 3 runs = 69 decisions, 69 right, 0 harmful; 0 runs without a usable answer |
 | Not judged by the model | 2 cases: the fixed decline of an information-only alert, and the LLM unreachable (the rules decide) |
-| Rule-based fallback | Right in **25 of 25** cases |
+| Rule-based fallback | Right in 25 of 25 cases |
 | Harmful after the guardrails | 0 |
-| Cost and speed | $0.67 for the run, **$0.0097 per decision**, median 2.3 s |
+| Cost and speed | $0.67 for the run, $0.0097 per decision, median 2.3 s |
 
-**Prompt changes are gated by hand.** `python -m eval.compare OLD NEW` compares two runs case by case and exits 1
-if any decision changed. It calls the real model and costs money, so it runs by hand before a prompt change is
-merged, not in CI. When the prompt was asked to explain in everyday words, every decision stayed the same, and
-explanations quoting internal field names went from 1 in 63 to 0.
+`python -m eval.compare OLD NEW` compares two runs case by case and exits 1 if any decision changed. It calls the
+real model and costs money, so I run it by hand before merging a prompt change. It isn't part of CI. When I asked
+the prompt for explanations in everyday words, every decision stayed the same, and explanations quoting internal
+field names went from 1 in 63 to 0.
 
-What the evaluation does not show: these are 25 situations we designed, with one model. Staging is the end-to-end
-test.
+These are 25 situations I designed, tested with one model. Staging is the end-to-end test.
 
 ### Measured on staging
 
@@ -190,10 +188,10 @@ test.
 | Memory leak in market-data-service (3 of 3) | Restart | 1–4 s / 3–4 s / 23–25 s |
 | Panic sell, 110 requests/s (4 of 4) | Scale order-service to 5 | 1–5 s / 2–5 s / 35–44 s |
 | Portfolio database degraded (3 of 3) | Do nothing, escalate, name Postgres | 2–3 s / none / none (a person resets it) |
-| Bad release delivered **through Git** (a 44 MiB memory limit) | Rollback, then a `git revert` pull request by the GitHub App; the owner merged it, and Argo CD synced with no new rollout | 3 s / 22 s / 211 s |
+| Bad release delivered through Git (a 44 MiB memory limit) | Rollback, then a `git revert` pull request by the GitHub App; the owner merged it, and Argo CD synced with no new rollout | 3 s / 22 s / 211 s |
 
-Source: [SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#11-measured-on-staging), which also
-lists the bugs staging found in the agent and how each was fixed.
+[SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#11-measured-on-staging) has the full results and
+the bugs staging found in the agent, with how each was fixed.
 
 ## Architecture
 
@@ -218,9 +216,9 @@ flowchart TB
 ```
 
 The gateway checks sessions (JWT), applies rate limits and proxies WebSockets. order-service reserves money
-synchronously (behind a circuit breaker) and publishes through an outbox. The matching engine runs as one replica
-(one writer per order book). chaos-service injects each fault through its target's own internal hook (order-service,
-market-data, portfolio, the bots), so the agent can see only the symptoms.
+synchronously behind a circuit breaker and publishes through an outbox. The matching engine runs as one replica, so
+each order book has a single writer. chaos-service injects each fault through a hook inside its target
+(order-service, market-data, portfolio or the bots), so the agent only ever sees symptoms.
 
 | Service | Job | Data it owns |
 |---|---|---|
@@ -234,13 +232,13 @@ market-data, portfolio, the bots), so the agent can see only the symptoms.
 | [`chaos-service`](services/chaos-service/README.md) | Four failure scenarios and the presenter's reset | none |
 | [`web`](web/README.md) | Phone trading, presenter dashboard, time travel, control room | none |
 
-**How the boundaries were found.** Event storming (modelled as a design exercise), then bounded contexts and the
-textbook's Universal Sizing Formula: [event storming](docs/02-domain/01-event-storming.md) →
+I found the boundaries with event storming, done as a design exercise, then bounded contexts and the Universal
+Sizing Formula: [event storming](docs/02-domain/01-event-storming.md) →
 [bounded contexts](docs/02-domain/02-bounded-contexts.md) → [service sizing](docs/02-domain/03-service-sizing.md).
 Each service owns its keyspace or database and has its own credentials, so no service can read another's tables.
 The API was designed spec-first, SEED(S) style: [actors](docs/01-seeds/01-actors.md), jobs to be done, sequence
 diagrams, the [actions and queries](docs/01-seeds/04-actions-and-queries.md) table (A-01…, Q-01…) and eight
-[OpenAPI 3.1 specs](api/README.md), each checked against its service by a contract test.
+[OpenAPI 3.1 specs](api/README.md). A contract test checks each spec against its service.
 
 ### An order's journey
 
@@ -267,15 +265,15 @@ sequenceDiagram
     PS-->>Ph: fill pushed live
 ```
 
-Steps in detail: the phone sends an `Idempotency-Key`, so a retry never places a second order; the reservation has
-a 500 ms timeout and a circuit breaker; the outbox relay publishes to `orders.v1` keyed by ticker, so one ticker's
-orders stay in order; the engine gives every event a per-ticker sequence number; market-data-service builds candles
-and depth from the same `matching.v1` events; the fill reaches the phone over a WebSocket.
+The phone sends an `Idempotency-Key`, so a retry never places a second order. The reservation has a 500 ms timeout
+and a circuit breaker. The outbox relay publishes to `orders.v1` keyed by ticker, which keeps each ticker's orders in
+sequence. The engine gives every event a per-ticker sequence number. market-data-service builds candles and depth
+from the same `matching.v1` events, and the fill reaches the phone over a WebSocket.
 
-The reservation is synchronous on purpose, so an order never exists without its money set aside. A saga was
-considered and rejected ([ADR-0011](docs/adr/0011-synchronous-reservation-over-saga.md)). Money is released only
-when the engine confirms it will never trade the order ([ADR-0017](docs/adr/0017-fail-closed-orphan-release.md)),
-proven with Redpanda stopped in the end-to-end test.
+I made the reservation synchronous so that an order never exists without its money set aside. I considered a saga
+and rejected it ([ADR-0011](docs/adr/0011-synchronous-reservation-over-saga.md)). Money is released only when the
+engine confirms it will never trade the order ([ADR-0017](docs/adr/0017-fail-closed-orphan-release.md)). The
+end-to-end test proves this with Redpanda stopped.
 
 ## Event sourcing, CQRS and time travel
 
@@ -291,34 +289,36 @@ flowchart TB
     B --> V{"Same hash as the live engine?"}
 ```
 
-The matching engine stores **events, not state**: every acceptance, trade and cancellation has a per-ticker sequence
-number. On start it rebuilds its books from a snapshot plus the events after it. After a `kill -9` mid-trading, the
-rebuilt book has an identical hash (end-to-end test). Reads are separate models built from the same events (CQRS):
-portfolios in Postgres, candles and depth in market-data-service.
+The matching engine stores events. Every acceptance, trade and cancellation gets a per-ticker sequence number, and
+the current state is whatever those events add up to. On start the engine rebuilds its books from a snapshot plus the
+events after it. After a `kill -9` mid-trading, the rebuilt book has an identical hash (end-to-end test). Reads come
+from separate models built from the same events (CQRS): portfolios in Postgres, candles and depth in
+market-data-service.
 
-**Time travel** rebuilds the market at any moment of the last 24 hours. **"Verify against live"** rebuilds the
-current moment independently and compares its hash with the live engine's: *hashes match*. Seeks with only the bots
-trading: p95 169 ms; every seek inside the 24-hour horizon is under 2 s. Events are never deleted; the horizon only
-limits how far fast seeks reach
+Time travel rebuilds the market at any moment of the last 24 hours. "Verify against live" rebuilds the current
+moment independently and compares its hash with the live engine's, and the screen says *hashes match*. With only the
+bots trading, seeks take p95 169 ms, and every seek inside the 24-hour horizon is under 2 s. Events are never
+deleted. The horizon only limits how far back a fast seek can go
 ([event sourcing and CQRS](docs/03-architecture/04-event-sourcing-and-cqrs.md)).
 
 ![Time travel in the paper skin: verified at sequence 68,460, hashes match](docs/images/time-travel-paper.webp)
 
 ## Kubernetes and observability
 
-- **A one-node kind cluster** with `staging` and `prod` namespaces, a Helm umbrella chart (one generic service
-  sub-chart under nine aliases, plus Redpanda, Cassandra and Postgres as StatefulSets), and Traefik ingress so phones
-  reach the laptop over a hotspot ([deployment §3](docs/03-architecture/07-deployment-and-environments.md#3-kubernetes-with-kind--helm-umbrella-chart)).
-- **Requests and limits from measurements,** liveness, readiness and startup probes, and rolling updates with zero
-  failed requests (a 5 s preStop pause). Measured: a Kubernetes Service balances **connections**, not requests, so
-  an overloaded pod now closes the connection when it turns a request away, and traffic spreads to new replicas
+- A one-node kind cluster with `staging` and `prod` namespaces and a Helm umbrella chart. The chart uses one generic
+  service sub-chart under nine aliases, plus Redpanda, Cassandra and Postgres as StatefulSets. Traefik ingress lets
+  phones reach the laptop over a hotspot ([deployment §3](docs/03-architecture/07-deployment-and-environments.md#3-kubernetes-with-kind--helm-umbrella-chart)).
+- Requests and limits come from measurements. Every service has liveness, readiness and startup probes, and rolling
+  updates fail zero requests thanks to a 5 s preStop pause. One measurement surprised me. A Kubernetes Service
+  chooses a pod per connection, so busy keep-alive connections stayed on the overloaded pods after a scale-up. An
+  overloaded pod now closes the connection when it turns a request away, and traffic spreads to the new replicas
   ([load balancing per connection](docs/03-architecture/07-deployment-and-environments.md#load-balancing-per-connection)).
-- **No autoscaler, on purpose.** The agent is the scaler. An HPA sees only CPU and memory, the agent also sees error
-  types, releases and traffic, and the two would fight.
-- **Prometheus, Grafana, Loki and Alloy:** dashboards as code. Each alert rule was fired by a real fault and has a
-  promtool test, and one order can be followed across four services by its correlation ID in Loki.
-- **The Incident view** (below) shows the chaos scenarios with every deploy, experiment and agent action marked on
-  the charts.
+- There is no autoscaler, because the agent is the scaler. An HPA sees only CPU and memory, while the agent also sees
+  error types, releases and traffic, and the two would fight.
+- Prometheus, Grafana, Loki and Alloy, with dashboards as code. Each alert rule has a promtool test and was fired by a
+  real fault. One order can be followed across four services by its correlation ID in Loki.
+- The Incident view below shows the chaos scenarios, with every deploy, experiment and agent action marked on the
+  charts.
 
 ![Grafana's Incident view after the short demo on staging: errors by type, market-data memory, order latency with replicas, the database breaker, the agent's budget, and alerts firing, with annotations for every deploy, experiment and agent action](docs/images/grafana-incident-view.webp)
 
@@ -337,16 +337,16 @@ flowchart TB
     A2 -. "a bad release" .-> RV["git revert (the agent opens it)"]
 ```
 
-- **Terraform** builds the whole platform from nothing with `make platform`: the cluster, both environments
-  (ResourceQuotas, default-deny NetworkPolicies, the agent's Role), Traefik, monitoring, Sealed Secrets and Argo CD
-  ([ADR-0015](docs/adr/0015-terraform-local-platform.md)). CI builds the same platform on GitHub's runner, lets Argo
-  CD deploy staging, waits for every smoke test, and destroys it: 5–6.5 min.
-- **Argo CD** runs one Application per service, data store and ingress per environment (29). Self-heal is off, and
-  replicas and restarts are ignored, so the agent's scale-up is never undone by a sync
+- `make platform` runs Terraform and builds the whole platform from nothing. That covers the cluster, both
+  environments with their ResourceQuotas, default-deny NetworkPolicies and the agent's Role, then Traefik,
+  monitoring, Sealed Secrets and Argo CD ([ADR-0015](docs/adr/0015-terraform-local-platform.md)). CI builds the same
+  platform on GitHub's runner, lets Argo CD deploy staging, waits for every smoke test and destroys it, in 5–6.5 min.
+- Argo CD runs one Application per service, data store and ingress per environment (29). Self-heal is off, and
+  replicas and restarts are ignored, so a sync never undoes the agent's scale-up
   ([ADR-0014](docs/adr/0014-gitops-with-argo-cd.md)). A pushed commit reaches the cluster in 57–86 s, and a
   `git revert` takes it back in 33–35 s.
-- **Build once, promote the same bytes:** images are tagged by commit SHA and pinned by digest; prod gets exactly
-  what staging tested. A documentation-only pull request skips image builds and end-to-end tests: 10.0 → 2.3 min.
+- Each image is built once, tagged by commit SHA and pinned by digest, so prod gets exactly what staging tested. A
+  documentation-only pull request skips image builds and end-to-end tests, which cut its CI time from 10.0 to 2.3 min.
 
 ![Argo CD: 29 Applications, all Healthy and Synced, one per service, data store and ingress in staging and prod](docs/images/argocd-applications.webp)
 
@@ -365,7 +365,7 @@ flowchart TB
 
 ## Run it yourself
 
-Needs Docker (10 GB of memory recommended), Python 3.12 with uv, and Node 24; `make doctor` checks everything.
+You need Docker with 10 GB of memory, Python 3.12 with uv, and Node 24. `make doctor` checks them all.
 
 ```bash
 git clone https://github.com/Kaizer-1/CircuitBreaker.git && cd CircuitBreaker
@@ -381,14 +381,14 @@ make bots         # the 20 bots start trading (make bots-stop stops them)
 | Join and trade (phone) | <http://localhost:5173/join> |
 | System status | <http://localhost:5173> |
 
-Add `?theme=paper` or `?theme=terminal` to any page. In Compose the agent runs a dry-run platform: it decides, but
-logs instead of acting ([developer setup](docs/08-developer-setup.md)).
+Add `?theme=paper` or `?theme=terminal` to any page. In Compose the agent runs on a dry-run platform. It decides,
+then logs what it would have done ([developer setup](docs/08-developer-setup.md)).
 
-**On Kubernetes:** `make down`, then `make k8s-up` builds a kind cluster with the whole system, Traefik, Prometheus,
-Grafana and Loki from local images (the app on <http://localhost/>, Grafana on <http://localhost:3000>);
-`make test-k8s` is its smoke test. **The GitOps path** (`make platform`: Terraform, Argo CD and Sealed Secrets) needs
-your own fork. Argo CD reads your repository with your deploy key, Sealed Secrets uses your own sealing key, and CI
-pushes images to your GHCR ([developer setup §11](docs/08-developer-setup.md#11-kubernetes-kind)).
+For Kubernetes, run `make down`, then `make k8s-up`. It builds a kind cluster with the whole system, Traefik,
+Prometheus, Grafana and Loki from local images. The app is on <http://localhost/> and Grafana on
+<http://localhost:3000>, and `make test-k8s` is the smoke test. The GitOps path (`make platform`: Terraform, Argo CD
+and Sealed Secrets) needs your own fork. Argo CD reads your repository with your deploy key, Sealed Secrets uses your
+own sealing key, and CI pushes images to your GHCR ([developer setup §11](docs/08-developer-setup.md#11-kubernetes-kind)).
 
 ## Measured results
 
@@ -405,27 +405,27 @@ pushes images to your GHCR ([developer setup §11](docs/08-developer-setup.md#11
 | CI for a documentation-only change | 10.0 → 2.3 min | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#ci-as-built-phase-6) |
 | Memory, the full demo profile (both environments, monitoring, Argo CD) | 6.3 GiB process memory | [deployment §3](docs/03-architecture/07-deployment-and-environments.md#the-ram-budget-measured) |
 
-## Honest limitations
+## Limitations
 
-- **One laptop.** Every number above depends on it: on battery or with other apps busy, order latency more than
-  doubled. The [demo runbook](docs/demo-runbook.md) checks power and load before every measured run, and the checks
-  refuse to run above load 8.
-- **A one-node cluster.** Namespaces separate staging from prod for names and permissions, not for CPU: heavy load
-  in staging slows prod.
-- **Outgoing traffic is open.** NetworkPolicies deny incoming connections by default, but a pod may still connect
-  out (to the internet, for instance); only the agent's pod was ever restricted, for one test.
-- **The agent was evaluated on 25 situations we designed, with one model.** It has never met a failure outside them
-  except on our own staging. The chaos scenarios are ours too.
-- **The live demo shows three scenarios, not four.** The bad deploy and its Git revert are on a recorded video:
-  three of the scenarios hit order-service, and the agent's 5-minute cooldown there makes the full sequence about
-  9 minutes.
-- **Time travel refuses moments older than 24 hours** (`TIME_BEFORE_HORIZON`). The events are all kept, but the
-  snapshots a fast seek starts from are thinned and expire after a day.
-- **"Alert cleared" lags the real recovery.** The latency alert looks at a 30-second window, so after the panic
-  sell's scale-up it clears 22–28 s after latency is really back
+- Everything runs on one laptop, and every number above depends on it. On battery, or with other apps busy, order
+  latency more than doubled. The [demo runbook](docs/demo-runbook.md) checks power and load before every measured
+  run, and the measurement scripts refuse to run above load 8.
+- It is a one-node cluster. Namespaces keep staging and prod apart for names and permissions, but they share the CPU,
+  so heavy load in staging slows prod.
+- Outgoing traffic is open. NetworkPolicies deny incoming connections by default, but a pod can still connect out,
+  to the internet for instance. Only the agent's pod was ever restricted, for one test.
+- I evaluated the agent on 25 situations I designed, with one model. Apart from my own staging runs, it has never met
+  a failure outside them. I wrote the chaos scenarios too.
+- The live demo shows three of the four scenarios. The bad deploy and its Git revert are on a recorded video,
+  because three scenarios hit order-service, and the agent's 5-minute cooldown there stretches the full sequence to
+  about 9 minutes.
+- Time travel refuses moments older than 24 hours (`TIME_BEFORE_HORIZON`). All events are kept, but the snapshots a
+  fast seek starts from are thinned and expire after a day.
+- "Alert cleared" lags the real recovery. The latency alert looks at a 30-second window, so after the panic sell's
+  scale-up it clears 22–28 s after latency is back to normal
   ([chaos scenarios §5](docs/03-architecture/06-chaos-scenarios.md#5-alert-rules-prometheus-used-by-the-agent)).
   The agent's recovery times above include that lag.
-- **Event storming** was modelled as a design exercise, not run as a workshop with stakeholders.
+- Event storming was done as a design exercise. I didn't run it as a workshop with stakeholders.
 
 ## The documentation
 
@@ -436,32 +436,9 @@ pushes images to your GHCR ([developer setup §11](docs/08-developer-setup.md#11
 | [Architecture](docs/03-architecture/01-system-architecture.md) | Data ownership, events, event sourcing, the [SRE agent](docs/03-architecture/05-sre-agent-design.md), [chaos](docs/03-architecture/06-chaos-scenarios.md), [deployment](docs/03-architecture/07-deployment-and-environments.md) |
 | [ADRs](docs/adr/README.md) | Why each decision was made and what was rejected |
 | [Roadmap](docs/07-roadmap.md) | Phases 0–8 with "done when" checks and what each phase measured |
-| [Syllabus mapping](docs/06-syllabus-mapping.md) | Where each course topic is implemented |
+| [Syllabus mapping](docs/06-syllabus-mapping.md) | Where each topic is implemented |
 | [Developer setup](docs/08-developer-setup.md) · [demo runbook](docs/demo-runbook.md) | Running it, and running it on the day |
-
-Every document ends with **Viva Notes**: likely examiner questions with short answers.
 
 ## Author
 
 Built by Kaizer Dewaswala ([@Kaizer-1](https://github.com/Kaizer-1)).
-
-## Viva Notes
-
-**Q: What makes this more than a CRUD microservices demo?**
-A: An event-sourced engine whose past can be rebuilt and proven by hash, real Kubernetes rollouts and GitOps
-releases, and live failures healed by an agent whose limits are enforced in code, in Kubernetes and in GitHub, not
-by the model's good behaviour.
-
-**Q: Why trust an LLM with production at all?**
-A: We don't trust it with much. It picks one of four reversible actions. Code validates the choice against
-guardrails, RBAC caps what the agent's account can do, and a person can require approval. If the model fails, rules
-decide through the same checks.
-
-**Q: How do you know the agent chooses well?**
-A: Twenty-five designed situations, three runs each through the real model (69 of 69 right, none harmful), plus
-every scenario repeated on staging. A prompt change is merged only when the evaluation shows that no decision
-changed.
-
-**Q: Where should an examiner start reading?**
-A: The overview for scope and terms, then the SRE agent design and the ADRs; the roadmap says what each phase
-measured.

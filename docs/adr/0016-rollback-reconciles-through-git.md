@@ -101,7 +101,7 @@ flowchart TD
 - ❌ It depends on GitHub and Argo CD being reachable. If they aren't, the reconciliation fails, but mitigation still happens.
 - ❌ A pull request can go stale if someone fixes forward first. The incident links it, and a human closes it.
 
-## Viva Notes
+## Common questions
 
 **Q: What does `rollback_deployment` do now?**
 A: Two deterministic steps. First it rolls the Deployment back through the Kubernetes API, which stops the damage in

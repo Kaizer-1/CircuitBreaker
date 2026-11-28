@@ -199,7 +199,7 @@ microservices are the implementation behind it.
 | Configuration | Environment variables (12-factor) from Helm values in `deploy/envs/<env>/`; secrets from Kubernetes Secrets created by Terraform ([ADR-0015](../adr/0015-terraform-local-platform.md)). |
 | Reference data | The five instruments are defined once in Helm values (`global.instruments`) and injected into every service as config. |
 
-## Viva Notes
+## Common questions
 
 **Q: What is the difference between the C4 context and container diagrams?**
 A: Context shows the whole system as one box with its users and external systems. Container zooms in to show the

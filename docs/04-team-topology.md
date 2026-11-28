@@ -351,7 +351,7 @@ revision? · How do you measure whether the microservices transformation is work
 
 ---
 
-## Viva Notes
+## Common questions
 
 **Q: What are the textbook's five steps for designing a team topology?**
 A: Establish a system design team; create a microservices team template; define platform teams; add enabling and

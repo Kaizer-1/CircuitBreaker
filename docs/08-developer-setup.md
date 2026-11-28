@@ -403,7 +403,7 @@ both.
 `make reset`, it is run by a person. Afterwards `make platform` rebuilds everything; with the sealing key backed up,
 the SealedSecrets in Git decrypt again on the new cluster.
 
-## Viva Notes
+## Common questions
 
 **Q: What does "umbrella project" mean in your repository?**
 A: It is our interpretation of the term, not the textbook's: the repository root with `docker-compose.yml` and a

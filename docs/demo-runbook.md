@@ -173,7 +173,7 @@ thinned, a 24-hour time-travel horizon; [event sourcing](03-architecture/04-even
   that has not changed shows only on the next pull request (which scans all nine). A weekly job scanning the tags in
   `deploy/envs/` would catch it sooner.
 
-## Viva Notes
+## Common questions
 
 **Q: Why reset everything before a demo?**
 A: `make demo-reset` gives every rehearsal and the demo the same starting state: no test accounts on the leaderboard,

@@ -394,7 +394,7 @@ sequenceDiagram
 - **Why through order-service?** The expiry must be in the same `orders.v1` partition as the order so it is handled
   after any `OrderPlaced` already sent, and `orders.v1` has one producer, order-service, with an outbox.
 
-## Viva Notes
+## Common questions
 
 **Q: What did sequence diagrams teach you that JTBDs didn't?**
 A: Hidden steps and their ordering — e.g. reservations before matching, the race between cancel and fill, and

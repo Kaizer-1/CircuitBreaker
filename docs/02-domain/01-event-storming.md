@@ -295,7 +295,7 @@ The resulting contexts and their relationships are in [02-bounded-contexts.md](0
 The result matches where we spend effort: the matching engine and the agent get the most design and testing time, and
 the two "buy" rows are the places where we use off-the-shelf products.
 
-## Viva Notes
+## Common questions
 
 **Q: What is a pivotal event and why does it matter?**
 A: A domain event after which a different part of the business takes over (e.g. `TradeExecuted` hands over from

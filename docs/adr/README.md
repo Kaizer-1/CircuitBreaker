@@ -29,9 +29,9 @@
 | [0021](0021-rule-based-fallback-when-the-llm-is-unavailable.md) | A rule-based fallback when the LLM is unavailable (an owner's exception to the design freeze) | Accepted |
 
 **Template:** `# NNNN — Title` · Status · Date · Deciders · Context · Decision · Alternatives considered ·
-Consequences (positive / negative) · Viva Notes.
+Consequences (positive / negative) · Common questions.
 
-## Viva Notes
+## Common questions
 
 **Q: Why write ADRs?**
 A: Months later nobody remembers *why* a choice was made. ADRs keep the reasoning and the rejected options next to the

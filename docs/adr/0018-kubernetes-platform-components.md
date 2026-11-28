@@ -62,7 +62,7 @@ The three platform values files live in `infra/platform/` so Phase 6's Terraform
 - ❌ Our data-store templates are ours to maintain (upgrades, probes); they are deliberately minimal and single-node.
 - ❌ Traefik-specific annotations (`router.entrypoints`) tie the Ingress objects to Traefik.
 
-## Viva Notes
+## Common questions
 
 **Q: Why Traefik and not the NGINX ingress controller everyone uses?**
 A: The community ingress-nginx controller was retired in March 2026 and gets no security fixes. Traefik is

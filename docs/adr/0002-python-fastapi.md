@@ -32,7 +32,7 @@ Use **Python 3.12** and **FastAPI** (with Pydantic v2 models and `asyncio`) for 
   pods, and the matching engine is single-threaded by design anyway.
 - ❌ We don't showcase polyglot services; we explain that the architecture would permit it.
 
-## Viva Notes
+## Common questions
 
 **Q: Microservices allow any language — why only one?**
 A: Allowed is not required. For a 3-person team one language minimises cognitive load and tooling. If a service ever

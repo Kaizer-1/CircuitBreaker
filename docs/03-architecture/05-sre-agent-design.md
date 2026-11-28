@@ -518,7 +518,7 @@ reuses that ReplicaSet and its pods do not "first run" now, so the pre-check fin
 `NOT_NEEDED`. That errs on the safe side (no wrong revert), and Argo CD shows the Application `Synced` to the bad
 commit, for a person to revert.
 
-## Viva Notes
+## Common questions
 
 **Q: Why not give the agent `kubectl` or a shell? It would be more powerful.**
 A: Power is the problem. With a shell, a wrong or manipulated answer could delete a database. With four tools, the

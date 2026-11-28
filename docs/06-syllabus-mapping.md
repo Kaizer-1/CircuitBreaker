@@ -78,7 +78,7 @@ refer to the [roadmap](07-roadmap.md). Textbook: *Microservices: Up and Running*
 | Circuit breaker pattern | [system architecture §3](03-architecture/01-system-architecture.md#3-synchronous-vs-asynchronous-communication); ✅ Phase 2: order-service → portfolio-service, metrics `circuit_breaker_state` and `circuit_breaker_trips_total` ([order-service README](../services/order-service/README.md#circuit-breaker-shown-in-the-demo)) | Standard |
 | Transactional outbox, idempotent consumers, fail-closed release | [ES and CQRS §4](03-architecture/04-event-sourcing-and-cqrs.md#the-outbox-in-order-service), [ADR-0017](adr/0017-fail-closed-orphan-release.md); ✅ Phase 2: proven by property tests and by `make test-e2e` with Redpanda stopped | Standard / Project |
 
-## Viva Notes
+## Common questions
 
 **Q: Which syllabus topic is best demonstrated live?**
 A: Event sourcing and CQRS through time travel, and independent deployability through a live bad deploy that the agent

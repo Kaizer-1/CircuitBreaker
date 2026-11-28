@@ -130,7 +130,7 @@ request only (an SRE-agent rollback can be `OutOfSync` on purpose).
 - ❌ CI bot commits (tag bumps) add noise to `git log`. They are scoped to `deploy/` and excluded from the CI trigger
   to avoid loops.
 
-## Viva Notes
+## Common questions
 
 **Q: What is GitOps, and how is it different from what you had before?**
 A: Git holds the desired state and a tool in the cluster pulls it in and reports drift. Before, CI pushed releases
