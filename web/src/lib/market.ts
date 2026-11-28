@@ -231,7 +231,7 @@ export const api = {
       token,
     ),
   leaderboard: (token: string, limit = 10) =>
-    call<{ as_of: string; entries: LeaderboardEntry[] }>(
+    call<{ as_of: string; entries: LeaderboardEntry[]; not_yet_traded_count: number }>(
       'GET',
       `/v1/leaderboard?limit=${limit}`,
       token,

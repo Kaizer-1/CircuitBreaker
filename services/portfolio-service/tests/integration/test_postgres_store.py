@@ -153,7 +153,7 @@ async def test_every_replica_hears_a_change_only_after_it_commits(
             task.cancel()
 
 
-async def test_the_leaderboard_reads_humans_with_their_shares_and_marks_them_to_market(
+async def test_the_leaderboard_ranks_traders_who_traded_with_their_shares_at_market(
     store: PostgresPortfolioStore,
 ) -> None:
     service = PortfolioService(store)
@@ -175,8 +175,17 @@ async def test_the_leaderboard_reads_humans_with_their_shares_and_marks_them_to_
     assert sum(a.kind is AccountKind.BOT for a, _ in everyone) == 20
     assert all(a.kind is not AccountKind.LOAD for a, _ in everyone)
 
+    async with store.transaction() as tx:
+        assert await tx.traded([AccountKind.HUMAN]) == {meera}
+        assert await tx.traded([AccountKind.HUMAN, AccountKind.BOT]) == {meera, bot}
+        index = await tx._all(
+            "SELECT indexname FROM pg_indexes WHERE tablename = 'settlements'", ()
+        )
+    assert "settlements_by_trader" in {r["indexname"] for r in index}
+
     board = await service.leaderboard.get(include_bots=False, limit=20)
-    assert [(e["rank"], e["nickname"]) for e in board["entries"]] == [(1, "Meera"), (1, "Raju")]
+    assert [(e["rank"], e["nickname"]) for e in board["entries"]] == [(1, "Meera")]
+    assert board["not_yet_traded_count"] == 1  # Raju has not traded
 
 
 async def test_a_transaction_reports_its_wait_for_a_connection_and_its_own_time(

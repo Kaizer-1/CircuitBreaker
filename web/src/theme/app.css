@@ -356,6 +356,12 @@ td:first-child {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.leaderboard .waiting {
+  margin: 0;
+  padding: var(--cell-y) 0.6em;
+  color: var(--text-3);
+  text-align: right; /* under the figures: a footnote to the board, not a row of it */
+}
 .dash-main {
   flex: 1;
   display: grid;

@@ -52,6 +52,9 @@ class Tx(Protocol):
     async def standings(self, kinds: Sequence[AccountKind]) -> list[tuple[Account, list[Holding]]]:
         """Every account of these kinds with its holdings (the leaderboard's input, Q-11)."""
 
+    async def traded(self, kinds: Sequence[AccountKind]) -> set[str]:
+        """The trader IDs, among accounts of these kinds, with at least one settlement (Q-11)."""
+
     async def last_prices(self) -> dict[str, int]: ...
 
     async def set_last_price(self, ticker: str, price_paise: int, at: str) -> None: ...

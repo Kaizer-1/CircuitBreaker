@@ -1,5 +1,9 @@
 """Q-11, the leaderboard: traders ranked by net worth, recomputed at most every 2 seconds.
 
+Only traders with at least one trade (a settlement) are ranked; the others are counted in
+`not_yet_traded_count` (owner's decision, 2026-11-28: a newcomer is worth exactly their starting
+money, so ranking everyone made one big tie at the top).
+
 Net worth is marked to market exactly as the portfolio view (Q-09) does it: cash plus every share
 at the last traded price (the reference price before a ticker's first trade). By default only
 humans are ranked; `include_bots` adds the 20 bots; load-test accounts (LOAD) are never ranked,
@@ -19,7 +23,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from portfolio_service.domain.model import REFERENCE_PRICES, AccountKind
-from portfolio_service.domain.rules import leaderboard
+from portfolio_service.domain.rules import leaderboard, split_by_trading
 from portfolio_service.ports.store import PortfolioStore
 from portfolio_service.runtime.events import format_timestamp
 
@@ -52,13 +56,21 @@ class Leaderboard:
                 cached = (self._monotonic(), await self._compute(include_bots))
                 self._cached[include_bots] = cached
         board = cached[1]
-        return {"as_of": board["as_of"], "entries": board["entries"][:limit]}
+        return {
+            "as_of": board["as_of"],
+            "entries": board["entries"][:limit],
+            "not_yet_traded_count": board["not_yet_traded_count"],
+        }
 
     async def _compute(self, include_bots: bool) -> dict[str, Any]:
         async with self._store.transaction() as tx:
-            standings = await tx.standings(HUMANS_AND_BOTS if include_bots else HUMANS)
+            kinds = HUMANS_AND_BOTS if include_bots else HUMANS
+            standings = await tx.standings(kinds)
+            traded = await tx.traded(kinds)
             prices = REFERENCE_PRICES | await tx.last_prices()
+        ranked, waiting = split_by_trading(standings, traded)
         return {
             "as_of": format_timestamp(self._clock()),
-            "entries": leaderboard(standings, prices, MAX_ENTRIES),
+            "entries": leaderboard(ranked, prices, MAX_ENTRIES),
+            "not_yet_traded_count": waiting,
         }

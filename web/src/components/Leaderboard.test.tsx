@@ -6,6 +6,7 @@ import { Leaderboard } from './Leaderboard'
 
 const board = {
   asOf: '2026-11-20T10:45:00.000Z',
+  notYetTraded: 0,
   entries: [
     {
       rank: 1,
@@ -60,9 +61,22 @@ describe.each(BOTH)('the leaderboard (%s theme)', (theme) => {
   })
 
   it('says how to get on it when no one has joined yet', () => {
-    render(<Leaderboard board={{ asOf: board.asOf, entries: [] }} />)
+    render(<Leaderboard board={{ asOf: board.asOf, entries: [], notYetTraded: 0 }} />)
     expect(screen.getByText('No traders yet. Scan the code to join.')).toBeInTheDocument()
     render(<Leaderboard board={null} />)
     expect(screen.getAllByText(/No traders yet/)).toHaveLength(2)
+  })
+
+  it('counts those who joined but have not traded, without ranking them', () => {
+    render(<Leaderboard board={{ ...board, notYetTraded: 1200 }} />)
+    const region = screen.getByRole('region', { name: 'Leaderboard' })
+    expect(within(region).getAllByRole('row')).toHaveLength(4) // only the ranked traders
+    expect(within(region).getByText('1,200 joined, not yet traded')).toBeInTheDocument()
+  })
+
+  it('says no one has traded yet when everyone has only joined', () => {
+    render(<Leaderboard board={{ asOf: board.asOf, entries: [], notYetTraded: 3 }} />)
+    expect(screen.getByText('No trades yet. 3 joined, not yet traded.')).toBeInTheDocument()
+    expect(screen.queryByRole('row')).toBeNull()
   })
 })

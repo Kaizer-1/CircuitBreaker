@@ -1,7 +1,7 @@
 """The leaderboard rule (Q-11): net worth marked to market, ties share a rank, then nickname."""
 
 from portfolio_service.domain.model import Account, AccountKind, Holding
-from portfolio_service.domain.rules import leaderboard
+from portfolio_service.domain.rules import leaderboard, split_by_trading
 
 START = 10_000_000  # ₹1,00,000 in paise
 
@@ -91,3 +91,23 @@ def test_the_limit_cuts_the_list_but_keeps_the_true_ranks() -> None:
 
 def test_an_empty_market_has_an_empty_board() -> None:
     assert leaderboard([], PRICES, 20) == []
+
+
+def test_only_traders_with_a_settlement_are_ranked_and_the_rest_are_counted() -> None:
+    standings = [
+        (account("Asha", 9_000_000), [shares("Asha", "CALVERA", 50)]),
+        (account("Bilal", 10_000_000), []),  # just joined: exactly the starting money
+        (account("Chitra", 10_000_000), []),  # traded and is back at the starting money
+    ]
+    ranked, waiting = split_by_trading(standings, {"Asha-id", "Chitra-id"})
+    assert [a.nickname for a, _ in ranked] == ["Asha", "Chitra"]
+    assert waiting == 1
+    assert ranks(leaderboard(ranked, PRICES, 20)) == [(1, "Asha"), (2, "Chitra")]
+
+
+def test_nobody_has_traded_yet() -> None:
+    standings: list[tuple[Account, list[Holding]]] = [
+        (account("Bilal", 10_000_000), []),
+        (account("Dev", 10_000_000), []),
+    ]
+    assert split_by_trading(standings, set()) == ([], 2)

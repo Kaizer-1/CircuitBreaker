@@ -172,6 +172,18 @@ def pnl_percent(account: Account, worth: int) -> float:
     return round((worth - account.starting_value_paise) * 100 / account.starting_value_paise, 2)
 
 
+def split_by_trading(
+    standings: list[tuple[Account, list[Holding]]], traded: set[str]
+) -> tuple[list[tuple[Account, list[Holding]]], int]:
+    """Q-11 ranks only traders who have traded (at least one settlement); the others are counted.
+
+    Someone who has just joined is worth exactly their starting money, so ranking them would put
+    every newcomer in one big tie (owner's decision, 2026-11-28: count them instead).
+    """
+    ranked = [(a, hs) for a, hs in standings if a.trader_id in traded]
+    return ranked, len(standings) - len(ranked)
+
+
 def leaderboard(
     standings: list[tuple[Account, list[Holding]]], last_prices: dict[str, int], limit: int
 ) -> list[dict[str, Any]]:

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: portfolio-service API
-  version: 1.1.0
+  version: 1.2.0
   summary: Accounts, cash, holdings, reservations and the leaderboard.
   description: |
     Owned by the **Market Insights Team** (MD Asif Ali). Stores data in Postgres (database `portfolio`).
@@ -73,7 +73,9 @@ paths:
       x-seeds-id: Q-11
       description: |
         **Q-11** — Traders ranked by net worth: cash plus every share at the last traded price (reserved cash and shares
-        included; the reference price before a ticker's first trade), exactly as Q-09 values a portfolio. Only humans by
+        included; the reference price before a ticker's first trade), exactly as Q-09 values a portfolio. Only traders
+        with at least one trade are ranked; the others are counted in `not_yet_traded_count` (since 1.2.0: a newcomer is
+        worth exactly their starting money, so ranking everyone made one big tie). Only humans by
         default; `include_bots=true` adds the bots; load-test accounts (`LOAD`) are never ranked. Equal net worth shares
         a rank and the next rank skips (1, 1, 3); a tie is listed by nickname, A to Z ignoring case. Recomputed at most
         every 2 seconds per replica, so `as_of` can be up to 2 seconds old.
@@ -108,6 +110,7 @@ paths:
                     kind: HUMAN
                     net_worth_paise: 10001000
                     pnl_percent: 0.01
+                not_yet_traded_count: 6
         '422':
           $ref: './shared/common.yaml#/components/responses/ValidationFailed'
   /internal/v1/accounts:
@@ -474,14 +477,19 @@ components:
           type: number
     Leaderboard:
       type: object
-      required: [as_of, entries]
+      required: [as_of, entries, not_yet_traded_count]
       properties:
         as_of:
           $ref: './shared/common.yaml#/components/schemas/Timestamp'
         entries:
           type: array
+          description: Traders with at least one trade, ranked.
           items:
             $ref: '#/components/schemas/LeaderboardEntry'
+        not_yet_traded_count:
+          type: integer
+          minimum: 0
+          description: Accounts of the requested kinds that have joined but not traded yet (not ranked).
     OpenAccountRequest:
       type: object
       required: [nickname, kind]

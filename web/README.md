@@ -26,7 +26,7 @@ React + Vite + TypeScript single-page app with TradingView Lightweight Charts. E
 - **Presenter dashboard:** the five tickers in a watchlist, the selected one big (keys 1–5 choose it), 5-second candles,
   the order book (best 6 levels), the trades tape, the join QR code, and a status bar (health, live streams, volume).
   Beside the watchlist, the **leaderboard**: the top five human traders by net worth (Q-11, polled every 2 s; ties share
-  a rank). Projector safety: the header's **Hide leaderboard** / **Show leaderboard** button (or key B) takes it off
+  a rank). Only traders who have traded are ranked; below them a line counts those who joined and have not traded yet. Projector safety: the header's **Hide leaderboard** / **Show leaderboard** button (or key B) takes it off
   the screen, the choice is remembered on this device, and a hidden leaderboard is not polled.
 - **Trade:** net worth and P&L (live over Q-10), one stock's price and chart, the order ticket (LIMIT or MARKET, BUY or
   SELL; it applies the exchange's rules before sending: tick 5 paise, quantity 1–10,000, available cash or shares),

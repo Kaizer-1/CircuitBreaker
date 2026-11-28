@@ -243,6 +243,14 @@ class PgTx:
             by_trader.setdefault(holding.trader_id, []).append(holding)
         return [(a, by_trader.get(a.trader_id, [])) for a in map(_account, accounts)]
 
+    async def traded(self, kinds: Sequence[AccountKind]) -> set[str]:
+        rows = await self._all(
+            "SELECT a.trader_id FROM accounts a WHERE a.kind = ANY(%s)"
+            " AND EXISTS (SELECT 1 FROM settlements s WHERE s.trader_id = a.trader_id)",
+            ([k.value for k in kinds],),
+        )
+        return {str(r["trader_id"]) for r in rows}
+
     async def last_prices(self) -> dict[str, int]:
         rows = await self._all("SELECT ticker, price_paise FROM last_prices", ())
         return {r["ticker"]: r["price_paise"] for r in rows}
