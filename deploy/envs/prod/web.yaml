@@ -4,4 +4,4 @@
 web:
   image:
     registry: ghcr.io/kaizer-1
-    tag: "64e45d6810c5"
+    tag: "b96fa434dd57"
