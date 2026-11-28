@@ -12,6 +12,7 @@ store's pod template restarts it: staging first. Off, the templates render as be
 */}}
 {{- define "cb.restrictedPod" -}}
 {{- if ((.root.Values.global).podSecurityRestricted) -}}
+automountServiceAccountToken: false # no API token: a data store never calls Kubernetes (the RBAC audit)
 securityContext:
   runAsNonRoot: true
   runAsUser: {{ .uid }}
