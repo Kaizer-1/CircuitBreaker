@@ -142,6 +142,7 @@ How we arrived at exactly these services is explained in
 | Why each big decision was made | [adr/](adr/) |
 | Where each syllabus topic is covered | [06-syllabus-mapping.md](06-syllabus-mapping.md) |
 | What gets built when | [07-roadmap.md](07-roadmap.md) |
+| Whether the move to microservices is working (measured) | [09-measuring-progress.md](09-measuring-progress.md) |
 
 ## Glossary
 

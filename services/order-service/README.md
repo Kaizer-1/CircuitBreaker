@@ -211,7 +211,7 @@ curl localhost:8001/readyz         # or `make up` from the repo root to run its 
   consumer joins and catches up. The consumer's lag shows in `consumer_lag_messages` and `ConsumerLagHigh`
   ([coding standards §7](../../docs/05-coding-standards.md#7-standard-operational-endpoints)).
 
-## Viva Notes
+## Common questions
 
 **Q: Why does placing an order return 202?**
 A: Matching is asynchronous; the order is accepted for processing and its status changes later via events.

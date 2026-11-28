@@ -211,7 +211,7 @@ make bots-stop
 - Redpanda, and the topic(s) `candles.v1` must exist (the init job creates them)
 - with bots on: `bots`: all 20 have signed in and the market makers have quoted
 
-## Viva Notes
+## Common questions
 
 **Q: Why do bots use the public API?**
 A: Fairness (same rules and latency as humans), one secured entry path, and their traffic continuously exercises the real code.

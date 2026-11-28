@@ -126,7 +126,7 @@ curl localhost:8002/internal/v1/books/CALVERA
 - `books`: every order book has been rebuilt from the event store
 - `consumer`: group `matching-engine.orders.v1` has joined and read to the end of its partitions at least once
 
-## Viva Notes
+## Common questions
 
 **Q: What is price-time priority?**
 A: Best price matches first; among orders at the same price, the earliest one matches first.

@@ -81,7 +81,7 @@ curl localhost:8006/readyz         # or `make up` from the repo root to run its 
 - Redpanda, and the topic(s) `incidents.v1` must exist (the init job creates them)
 - Cassandra: logs in with its own role `sre_agent_role` and uses keyspace `sre_agent` only
 
-## Viva Notes
+## Common questions
 
 **Q: What can the agent do?**
 A: Exactly four things: roll back, scale (1–5 replicas), restart, or do nothing — each checked by guardrails and limited by RBAC.
