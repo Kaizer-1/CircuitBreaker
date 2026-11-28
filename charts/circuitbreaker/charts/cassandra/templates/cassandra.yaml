@@ -41,9 +41,11 @@ spec:
     spec:
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60 # time to flush memtables
+      {{- with include "cb.restrictedPod" (dict "root" . "uid" 999) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: cassandra
           image: {{ .Values.image }}
+          {{- with include "cb.restrictedContainer" . }}{{ . | nindent 10 }}{{- end }}
           # Turns on password authentication, then runs the image's own entrypoint (dev/cassandra/entrypoint.sh).
           command: ["/bin/bash", "/opt/cb/entrypoint.sh"]
           args: ["cassandra", "-f"]

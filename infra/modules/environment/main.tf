@@ -13,10 +13,17 @@ terraform {
 resource "kubernetes_namespace_v1" "this" {
   metadata {
     name = var.name
-    labels = {
-      "app.kubernetes.io/part-of" = "circuitbreaker"
-      "circuitbreaker.io/env"     = var.name
-    }
+    # Pod Security Admission (Phase 8, ADR-0022): every pod is checked against "restricted"; warn and audit
+    # always, enforce once the environment's data stores run restricted too (enforce_pod_security).
+    labels = merge(
+      {
+        "app.kubernetes.io/part-of"        = "circuitbreaker"
+        "circuitbreaker.io/env"            = var.name
+        "pod-security.kubernetes.io/warn"  = "restricted"
+        "pod-security.kubernetes.io/audit" = "restricted"
+      },
+      var.enforce_pod_security ? { "pod-security.kubernetes.io/enforce" = "restricted" } : {},
+    )
   }
 }
 

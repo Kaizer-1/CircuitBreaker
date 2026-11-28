@@ -11,9 +11,11 @@ template: any change (script, image, settings) makes a new Job, and Helm removes
     spec:
       enableServiceLinks: false
       restartPolicy: OnFailure
+      {{- with include "cb.restrictedPod" (dict "root" . "uid" 101) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: init
           image: {{ .Values.image }}
+          {{- with include "cb.restrictedContainer" . }}{{ . | nindent 10 }}{{- end }}
           command:
             - bash
             - -c

@@ -49,7 +49,9 @@ module "environment" {
   for_each    = toset(local.full ? ["staging", "prod"] : ["staging"]) # ci: staging only
   name        = each.key
   deny_egress = contains(var.deny_egress_environments, each.key)
-  depends_on  = [module.kind_cluster]
+  # Pod Security "restricted", enforced (warned and audited everywhere).
+  enforce_pod_security = contains(var.pod_security_enforce_environments, each.key)
+  depends_on           = [module.kind_cluster]
 }
 
 module "platform_charts" {
