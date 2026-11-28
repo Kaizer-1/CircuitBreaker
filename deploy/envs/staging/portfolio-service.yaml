@@ -4,4 +4,4 @@
 portfolio-service:
   image:
     registry: ghcr.io/kaizer-1
-    tag: "b96fa434dd57"
+    tag: "4bede833b0eb"
