@@ -4,4 +4,4 @@
 api-gateway:
   image:
     registry: ghcr.io/kaizer-1
-    tag: "d77f505a30b8"
+    tag: "4bede833b0eb"
