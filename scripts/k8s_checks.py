@@ -331,6 +331,33 @@ CONNECTIONS = [
 ]
 
 
+# Outgoing connections (Phase 8, where the environment's egress policies are on). Each destination
+# accepts the connection itself (its ingress is open to the source), so a refusal is the source's
+# egress policy at work.
+# (from deployment, to host, port, should connect)
+EGRESS = [
+    ("order-service", "1.1.1.1", 443, False),  # the internet
+    ("api-gateway", "1.1.1.1", 443, False),
+    ("bot-traders", "1.1.1.1", 443, False),
+    ("order-service", "kubernetes.default.svc", 443, False),  # the API server: only agent and chaos
+    ("chaos-service", "kubernetes.default.svc", 443, True),
+    ("sre-agent", "kubernetes.default.svc", 443, True),
+    ("order-service", "kube-prometheus-stack-prometheus.observability.svc", 9090, False),
+    ("sre-agent", "kube-prometheus-stack-prometheus.observability.svc", 9090, True),
+    ("sre-agent", "loki.observability.svc", 3100, True),
+    ("sre-agent", "argo-cd-argocd-server.argocd.svc", 80, True),
+    ("sre-agent", "openrouter.ai", 443, True),  # needs the internet (not on the offline hotspot)
+    ("sre-agent", "api.github.com", 443, True),
+    ("sre-agent", "1.1.1.1", 80, False),  # the internet, but not 443
+    ("chaos-service", "openrouter.ai", 443, False),
+]
+
+
+def egress_on(env: str) -> bool:
+    names = kubectl("get", "networkpolicy", "-n", env, "-o", "name")
+    return "networkpolicy.networking.k8s.io/order-service-egress" in names.split()
+
+
 def connects(env: str, source: str, host: str, port: int) -> bool:
     code = (
         "import socket,sys\ns=socket.socket(); s.settimeout(3)\n"
@@ -345,6 +372,14 @@ def check_netpol(args: argparse.Namespace) -> bool:
     heading(f"NetworkPolicies are enforced ({args.env})")
     ok = True
     for source, host, port, allowed in CONNECTIONS:
+        opened = connects(args.env, source, host, port)
+        what = "allowed, connects" if allowed else "forbidden, refused"
+        ok &= verdict(opened == allowed, f"{source} -> {host}:{port} ({what})")
+    if not egress_on(args.env):
+        print(f"  (no egress policies in {args.env}: outgoing connections are not restricted)")
+        return ok
+    heading(f"Outgoing connections are restricted ({args.env})")
+    for source, host, port, allowed in EGRESS:
         opened = connects(args.env, source, host, port)
         what = "allowed, connects" if allowed else "forbidden, refused"
         ok &= verdict(opened == allowed, f"{source} -> {host}:{port} ({what})")
@@ -2387,8 +2422,59 @@ def inject_log_lines(env: str) -> None:
     kubectl("exec", "-n", env, "deploy/order-service", "--", "sh", "-c", script, check=False)
 
 
+AGENT_EGRESS = "sre-agent-egress"
+
+
 def block_internet(env: str, on: bool) -> None:
-    """Only the agent's pod loses the internet (OpenRouter, GitHub); the cluster stays reachable."""
+    """Only the agent's pod loses the internet (OpenRouter, GitHub); the cluster stays reachable.
+
+    With egress policies on (Phase 8), the agent's own policy allows public addresses on 443, and
+    policies only ever add permissions: so the run takes that rule out of the agent's policy and
+    puts the saved policy back afterwards (Argo CD shows it OutOfSync meanwhile; self-heal is off).
+    Without them, a policy of its own limits the agent's pod to private addresses.
+    """
+    agent = kubectl(
+        "get", "networkpolicy", AGENT_EGRESS, "-n", env, "--ignore-not-found", "-o", "json"
+    )
+    if agent.strip():
+        saved = ROOT / "build" / "agent" / f"{env}-{AGENT_EGRESS}.json"
+        if on:
+            policy = json.loads(agent)
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(agent)
+            policy["spec"]["egress"] = [
+                rule
+                for rule in policy["spec"]["egress"]
+                if not any(
+                    t.get("ipBlock", {}).get("cidr") == "0.0.0.0/0" for t in rule.get("to", [])
+                )
+                or any(p.get("port") == 6443 for p in rule.get("ports", []))  # keep the API server
+            ]
+            kubectl("replace", "-f", "-", input_text=json.dumps(policy))
+        elif saved.exists():
+            policy = json.loads(saved.read_text())
+            policy["metadata"].pop("resourceVersion", None)
+            kubectl("replace", "-f", "-", input_text=json.dumps(policy))
+            saved.unlink()
+            # The rules are back, but Argo CD counts a replaced object as changed:
+            # let it re-apply Git.
+            if kubectl(
+                "get", "application", f"sre-agent-{env}", "-n", "argocd", check=False
+            ).strip():
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "scripts/k8s.py",
+                        "sync",
+                        "--env",
+                        env,
+                        "sre-agent",
+                        "--apply",
+                    ],
+                    cwd=ROOT,
+                    check=False,
+                )
+        return
     if not on:
         kubectl(
             "delete", "networkpolicy", NO_INTERNET, "-n", env, "--ignore-not-found", check=False

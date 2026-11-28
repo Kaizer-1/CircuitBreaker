@@ -45,10 +45,11 @@ provider "helm" {
 }
 
 module "environment" {
-  source     = "../../modules/environment"
-  for_each   = toset(local.full ? ["staging", "prod"] : ["staging"]) # ci: staging only
-  name       = each.key
-  depends_on = [module.kind_cluster]
+  source      = "../../modules/environment"
+  for_each    = toset(local.full ? ["staging", "prod"] : ["staging"]) # ci: staging only
+  name        = each.key
+  deny_egress = contains(var.deny_egress_environments, each.key)
+  depends_on  = [module.kind_cluster]
 }
 
 module "platform_charts" {

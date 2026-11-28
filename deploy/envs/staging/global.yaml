@@ -2,6 +2,9 @@
 # make k8s-up env=staging passes this file and the per-service files next to it to the umbrella chart.
 global:
   environment: staging
+  # Phase 8: each component may connect out only where its egress policy allows (charts/circuitbreaker/templates/
+  # _egress.tpl); Terraform adds the namespace's default deny (infra: deny_egress_environments).
+  egressPolicies: true
   ingressEntryPoint: staging # http://<laptop>:8090/
   # After every sync of a service, the PostSync smoke test: two load-test accounts trade a share.
   smoke:

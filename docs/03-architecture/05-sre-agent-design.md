@@ -238,6 +238,11 @@ The `sre-agent` ServiceAccount may **only**: `get`/`list`/`patch` Deployments, `
 read Secrets, exec into pods, or touch StatefulSets (data stores). Even a bug in the guardrails cannot exceed these
 permissions.
 
+**The network limits it too** (Phase 8, [ADR-0022](../adr/0022-kubernetes-security-hardening.md)): its pod may
+connect only to DNS, its keyspace, Redpanda, Prometheus, Loki, Argo CD's server, the API server, and public addresses
+on 443 (OpenRouter and GitHub; a plain NetworkPolicy can't filter by name). Tested: it can't reach port 80 on the
+internet, nor another service.
+
 The rollback's Git step uses two more credentials. Neither is ever shown to the LLM:
 
 - **GitHub App** (this repository only): *contents: write* to push the `sre-agent/…` revert branch, and *pull

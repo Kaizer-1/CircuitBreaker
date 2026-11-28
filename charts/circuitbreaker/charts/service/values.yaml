@@ -68,6 +68,10 @@ networkPolicy:
   allowFrom: []
   # Let the ingress controller in (web and the public API only).
   allowIngressController: false
+  # Outgoing (with global.egressPolicies): the components in this namespace it calls, by app name, on their own
+  # port, and any further rules (templates/_egress.tpl in the umbrella chart). DNS is always allowed.
+  allowTo: []
+  egressExtra: []
 
 metrics:
   # A ServiceMonitor for Prometheus (rendered only when the cluster has the CRD).

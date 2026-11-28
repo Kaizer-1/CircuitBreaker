@@ -18,3 +18,9 @@ variable "quota" {
     "pods"            = "30"
   }
 }
+
+variable "deny_egress" {
+  description = "Deny every outgoing connection no policy allows (turn on after the chart's egress policies are synced)."
+  type        = bool
+  default     = false
+}

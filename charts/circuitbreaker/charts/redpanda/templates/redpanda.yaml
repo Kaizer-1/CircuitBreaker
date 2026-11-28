@@ -113,6 +113,11 @@ metadata:
 spec:
   backoffLimit: 10
 {{- include "redpanda.initPod" . }}
+{{- /* the broker reaches itself through its Service (rpk inside the pod); the init job creates the topics */}}
+{{- include "cb.egress" (dict "root" . "name" "redpanda" "selector" (dict "app.kubernetes.io/name" "redpanda")
+      "to" (list "redpanda")) }}
+{{- include "cb.egress" (dict "root" . "name" "redpanda-init"
+      "selector" (dict "app.kubernetes.io/name" "redpanda-init") "to" (list "redpanda")) }}
 {{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor" }}
 ---
 # Prometheus reads the broker's public metrics (consumer-group lag, among others) on the admin port.

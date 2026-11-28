@@ -68,4 +68,6 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+{{- include "cb.egress" (dict "root" . "name" (printf "smoke-%s" $name)
+      "selector" (dict "app.kubernetes.io/name" "smoke-test") "to" (list "api-gateway")) }}
 {{- end }}

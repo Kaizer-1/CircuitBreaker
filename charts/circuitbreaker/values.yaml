@@ -3,6 +3,9 @@
 # docs/03-architecture/07-deployment-and-environments.md section 3.
 
 global:
+  # Phase 8: deny outgoing connections except each component's own list (templates/_egress.tpl). Turned on per
+  # environment in deploy/envs/<env>/global.yaml; Terraform's environment module adds the namespace's default deny.
+  egressPolicies: false
   # prod or staging; also the namespace (deploy/envs/<env>/global.yaml).
   environment: prod
   # One Argo CD Application per service renders this chart with global.only=<service> (ADR-0014).
@@ -81,6 +84,9 @@ api-gateway:
     allowIngressController: true # the public API
     # bots use the public API; chaos-service's load burst (Phase 7); the PostSync smoke test
     allowFrom: [bot-traders, chaos-service, smoke-test]
+    # Out: every service it proxies to (and checks for the status page).
+    allowTo: [order-service, matching-engine, market-data-service, portfolio-service, bot-traders, sre-agent,
+              chaos-service]
 
 order-service:
   replicas: 2
@@ -100,6 +106,7 @@ order-service:
     limits: {cpu: 500m, memory: 256Mi}
   networkPolicy:
     allowFrom: [api-gateway, portfolio-service] # portfolio: A-19 expiry requests (ADR-0017)
+    allowTo: [portfolio-service, cassandra, redpanda] # A-06 reservations; its keyspace; the outbox relay
 
 matching-engine:
   replicas: 1 # single writer per ticker: never more
@@ -121,6 +128,7 @@ matching-engine:
     limits: {cpu: 1000m, memory: 384Mi}
   networkPolicy:
     allowFrom: [api-gateway, market-data-service] # market-data: Q-14/Q-15/Q-16
+    allowTo: [cassandra, redpanda] # the event store; orders.v1 in, matching.v1 out
 
 market-data-service:
   replicas: 1
@@ -141,6 +149,7 @@ market-data-service:
     limits: {cpu: 1000m, memory: 512Mi}
   networkPolicy:
     allowFrom: [api-gateway, chaos-service] # chaos-service: A-12/A-13 faults (Phase 7)
+    allowTo: [matching-engine, cassandra, redpanda] # Q-14/Q-15/Q-16 for gaps and time travel
 
 portfolio-service:
   replicas: 2
@@ -157,6 +166,7 @@ portfolio-service:
   networkPolicy:
     # order-service: A-06 reservations; chaos-service: A-21/A-22 (ADR-0020)
     allowFrom: [api-gateway, order-service, chaos-service]
+    allowTo: [order-service, postgres, redpanda] # A-19 from the orphan sweeper (ADR-0017)
 
 bot-traders:
   replicas: 1 # one copy of each bot
@@ -175,6 +185,7 @@ bot-traders:
   networkPolicy:
     # api-gateway: the status page's readiness check; chaos-service: A-23/A-24, the panic sell (ADR-0020)
     allowFrom: [api-gateway, chaos-service]
+    allowTo: [api-gateway, redpanda] # the public API; CandleClosed on candles.v1
 
 sre-agent:
   replicas: 1 # one decision-maker
@@ -208,6 +219,27 @@ sre-agent:
   kubernetesApi: true
   networkPolicy:
     allowFrom: [api-gateway]
+    allowTo: [cassandra, redpanda] # its keyspace; incidents.v1 out
+    # Outside its namespace: Prometheus and Loki (evidence), Argo CD's server (the rollback's read-only pre-check),
+    # and the internet on 443 for OpenRouter and GitHub. A plain NetworkPolicy can't filter by domain name, so the
+    # last rule allows any public address on 443 (private ranges excluded); the API key and the GitHub App are what
+    # limit what it can do there.
+    egressExtra:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: "{{ .Values.global.observabilityNamespace }}"}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+        ports: [{port: 9090, protocol: TCP}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: "{{ .Values.global.observabilityNamespace }}"}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: loki}}
+        ports: [{port: 3100, protocol: TCP}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: argocd}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: argocd-server}}
+        ports: [{port: 8080, protocol: TCP}]
+      - to:
+          - ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]}
+        ports: [{port: 443, protocol: TCP}]
 
 chaos-service:
   replicas: 1 # experiments live in its memory
@@ -225,6 +257,7 @@ chaos-service:
   kubernetesApi: true
   networkPolicy:
     allowFrom: [api-gateway]
+    allowTo: [market-data-service, portfolio-service, bot-traders, redpanda] # the hooks; incidents.v1 in
 
 web:
   replicas: 1
