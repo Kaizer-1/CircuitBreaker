@@ -48,6 +48,11 @@ spec:
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
+        {{- if (.Values.global).servicesHardened }}
+        # The image's own user, stated (kubescape C-0013): a later image can't quietly change it.
+        runAsUser: {{ .Values.runAsUser }}
+        runAsGroup: {{ .Values.runAsUser }}
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -116,4 +121,14 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
+            {{- if and (.Values.global).servicesHardened .Values.readOnlyRootFilesystem }}
+            # Nothing in the image can be changed while it runs (kubescape C-0017); /tmp is the only
+            # writable place, small and wiped with the pod.
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+            {{- end }}
 {{- end }}

@@ -9,6 +9,9 @@ global:
   # Phase 8: the data stores and their init jobs run as their image's user with Pod Security "restricted" settings
   # (templates/_security.tpl). Per environment, because it restarts each data store once.
   podSecurityRestricted: false
+  # Phase 8 (kubescape's findings): the services state their user and run with a read-only root filesystem.
+  # Per environment, because it restarts every service.
+  servicesHardened: false
   # prod or staging; also the namespace (deploy/envs/<env>/global.yaml).
   environment: prod
   # One Argo CD Application per service renders this chart with global.only=<service> (ADR-0014).
@@ -265,6 +268,8 @@ chaos-service:
 web:
   replicas: 1
   port: 8080 # nginx-unprivileged
+  runAsUser: 101 # nginx-unprivileged's user
+  readOnlyRootFilesystem: false # its entrypoint writes /config.js (the QR code's address) at start
   env:
     PUBLIC_BASE_URL: "{{ .Values.global.publicBaseUrl }}"
   operatorEnv: [PUBLIC_BASE_URL] # make k8s-set-url

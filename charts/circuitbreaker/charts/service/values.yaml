@@ -33,6 +33,12 @@ operatorEnv: []
 # environment module gives a Role (least privilege): chaos-service (the order-service Deployment, by name) and the
 # SRE agent. Every other pod has no token at all.
 kubernetesApi: false
+
+# With global.servicesHardened (Phase 8, ADR-0022): the image's user, stated in the pod, and a read-only root
+# filesystem with a small writable /tmp. Our Python images run as 10001; web's nginx as 101 and writes its
+# /config.js at start, so it keeps a writable filesystem.
+runAsUser: 10001
+readOnlyRootFilesystem: true
 # Extra pod annotations; a change rolls the pods. make k8s-check c=gitops-push writes one to measure a commit's way
 # to the cluster.
 podAnnotations: {}
