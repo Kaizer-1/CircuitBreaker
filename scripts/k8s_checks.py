@@ -4,6 +4,7 @@
     smoke    make test-k8s: every pod ready, demo trade, bots trade for 2 minutes, the business
              dashboard's trades/s > 0, one order followed across services in Loki
     netpol   connections the NetworkPolicies forbid really fail (and allowed ones work)
+    rbac     each ServiceAccount may do what its job needs and is refused the rest (auth can-i)
     kill     delete an order-service pod while orders flow: replaced, nothing lost
     scale    more order-service replicas = more capacity (no autoscaler: ADR-0007)
     alerts   trigger each Phase 7 alert's condition for real and time how fast it fires
@@ -383,6 +384,97 @@ def check_netpol(args: argparse.Namespace) -> bool:
         opened = connects(args.env, source, host, port)
         what = "allowed, connects" if allowed else "forbidden, refused"
         ok &= verdict(opened == allowed, f"{source} -> {host}:{port} ({what})")
+    return ok
+
+
+# --------------------------------------------------------------------------- RBAC
+
+# What each ServiceAccount may and may not do (ADR-0022, least privilege), asked of the API server
+# as that account (kubectl auth can-i --as). (account, verb, resource, should be allowed)
+SERVICES_WITHOUT_ACCESS = [
+    "api-gateway",
+    "order-service",
+    "matching-engine",
+    "market-data-service",
+    "portfolio-service",
+    "bot-traders",
+    "web",
+    "default",
+]
+RBAC = [
+    # The SRE agent: its four tools and the evidence they need, nothing else (ADR-0009).
+    ("sre-agent", "get", "deployments", True),
+    ("sre-agent", "list", "deployments", True),
+    ("sre-agent", "patch", "deployments", True),
+    ("sre-agent", "patch", "deployments/scale", True),
+    ("sre-agent", "list", "replicasets", True),
+    ("sre-agent", "list", "pods", True),
+    ("sre-agent", "delete", "deployments", False),
+    ("sre-agent", "create", "deployments", False),
+    ("sre-agent", "delete", "pods", False),
+    ("sre-agent", "create", "pods/exec", False),
+    ("sre-agent", "get", "secrets", False),
+    ("sre-agent", "list", "configmaps", False),
+    ("sre-agent", "patch", "statefulsets", False),  # never the data stores
+    ("sre-agent", "create", "rolebindings", False),
+    ("sre-agent", "patch", "networkpolicies", False),
+    # chaos-service: one Deployment by name (ADR-0020).
+    ("chaos-service", "get", "deployments/order-service", True),
+    ("chaos-service", "patch", "deployments/order-service", True),
+    ("chaos-service", "patch", "deployments/portfolio-service", False),
+    ("chaos-service", "list", "deployments", False),
+    ("chaos-service", "delete", "deployments/order-service", False),
+    ("chaos-service", "get", "secrets", False),
+    ("chaos-service", "patch", "statefulsets", False),
+    ("chaos-service", "list", "pods", False),
+] + [
+    (account, verb, resource, False)
+    for account in SERVICES_WITHOUT_ACCESS
+    for verb, resource in (("list", "pods"), ("get", "secrets"), ("get", "deployments"))
+]
+
+
+def can_i(env: str, account: str, verb: str, resource: str, namespace: str | None = None) -> bool:
+    who = f"system:serviceaccount:{env}:{account}"
+    args = ["auth", "can-i", verb, resource, "-n", namespace or env, "--as", who]
+    if resource.endswith("/scale"):
+        args = ["auth", "can-i", verb, resource.split("/")[0], "--subresource=scale"]
+        args += ["-n", namespace or env, "--as", who]
+    return kubectl(*args, check=False).strip() == "yes"
+
+
+def check_rbac(args: argparse.Namespace) -> bool:
+    env = args.env
+    other = "prod" if env == "staging" else "staging"
+    heading(f"What each ServiceAccount may do ({env}, asked as the account)")
+    ok = True
+    for account, verb, resource, allowed in RBAC:
+        got = can_i(env, account, verb, resource)
+        what = "allowed" if allowed else "refused"
+        ok &= verdict(got == allowed, f"{account}: {verb} {resource} ({what})")
+    for account in ("sre-agent", "chaos-service"):
+        got = can_i(env, account, "patch", "deployments", namespace=other)
+        ok &= verdict(not got, f"{account}: patch deployments in {other} (refused)")
+    got = can_i(env, "sre-agent", "list", "nodes")
+    ok &= verdict(not got, "sre-agent: list nodes, cluster-wide (refused)")
+    heading(f"Which pods carry an API token at all ({env})")
+    pods = json.loads(kubectl("get", "pods", "-n", env, "-o", "json"))["items"]
+    holders = sorted(
+        {
+            p["metadata"]["labels"].get("app.kubernetes.io/name", p["metadata"]["name"])
+            for p in pods
+            if p["status"].get("phase") == "Running"
+            and any(
+                m.get("mountPath") == "/var/run/secrets/kubernetes.io/serviceaccount"
+                for c in p["spec"]["containers"]
+                for m in c.get("volumeMounts", [])
+            )
+        }
+    )
+    ok &= verdict(
+        holders == ["chaos-service", "sre-agent"],
+        f"only the agent and chaos-service mount a token: {', '.join(holders) or 'none'}",
+    )
     return ok
 
 
@@ -3049,6 +3141,7 @@ def main() -> int:
     smoke.add_argument("--minutes", type=float, default=2)
     smoke.set_defaults(func=check_smoke)
     sub.add_parser("netpol").set_defaults(func=check_netpol)
+    sub.add_parser("rbac").set_defaults(func=check_rbac)
     sub.add_parser("kill").set_defaults(func=check_kill)
     scale_ = sub.add_parser("scale")
     # The traffic spike's rate, calibrated on the demo laptop (chaos scenarios section 3.3): above
