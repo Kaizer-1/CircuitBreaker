@@ -8,6 +8,8 @@ global:
   # Phase 8: the data stores and their init jobs run as their image's user with Pod Security "restricted" settings
   # (charts/circuitbreaker/templates/_security.tpl); the namespace enforces "restricted" (Terraform).
   podSecurityRestricted: true
+  # Phase 8 (kubescape): every service states its user and runs with a read-only root filesystem (web excepted).
+  servicesHardened: true
   ingressEntryPoint: web # http://<laptop>/ (port 80)
   # After every sync of a service, the PostSync smoke test: health, then a load-test account's LIMIT buy far below
   # the market, placed and cancelled (nothing trades in prod).

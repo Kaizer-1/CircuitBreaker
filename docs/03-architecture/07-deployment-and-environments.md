@@ -188,7 +188,11 @@ profile. The services always did; the data stores and their init jobs now start 
 (Cassandra and Postgres 999, Redpanda 101). argocd enforces `restricted` too and local-path-storage `baseline`;
 observability (Grafana Alloy reads the node's log files) and traefik (it binds the node's ports for the phones) are
 `privileged` on purpose, warned at `baseline`. The labels are Terraform's (`infra/modules/environment`,
-`argo-cd`, `platform-charts`). Tested: a root pod with no security settings is refused in both namespaces.
+`argo-cd`, `platform-charts`). Tested: a root pod with no security settings is refused in both namespaces. The
+services also state their user and run with a read-only root filesystem and a small writable `/tmp`
+(`global.servicesHardened`); web and the data stores keep a writable one, because they write their configuration at
+start. A kubescape scan of staging and prod (NSA and MITRE frameworks) passes 159 resources and fails 34, every
+failure explained in [ADR-0022](../adr/0022-kubernetes-security-hardening.md#the-cluster-scan-in-detail).
 
 ### Probes, rollouts and resources
 
