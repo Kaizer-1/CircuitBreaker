@@ -29,7 +29,7 @@ them. Nothing may break the demo.
 | **etcd encryption at rest** | An `EncryptionConfiguration` for Secrets on the API server; proven on a throwaway kind cluster first (a Secret read straight from etcd: plaintext before, `k8s:enc:` after), then applied to the real cluster through a rebuild the owner runs. The encryption key is a bootstrap secret: never in Git, created reproducibly by `make platform`, backed up in the private folder like the sealing key, with a restore note in the runbook | In progress |
 | **RBAC audit** | `make k8s-check c=rbac` asks the API server, as each ServiceAccount (`kubectl auth can-i --as`), what it may do: the agent what its four tools need and no delete, exec, Secrets, StatefulSets, RoleBindings, network policies, nodes or other namespace; chaos-service one Deployment by name; every other service nothing. It also checks that only the agent and chaos-service mount an API token: the data stores mounted the default account's token, unused, and no longer do | ✅ Done 2026-11-28: 50 of 50 cases plus the token check, in both environments |
 | **Cluster scan** | kubescape v4.0.21 from the laptop (the release's binary, its SHA-256 checked; nothing installed in the cluster; `--keep-local`, nothing uploaded), frameworks NSA and MITRE ATT&CK, on staging and prod. Two findings fixed: the services now state their user (C-0013) and run with a read-only root filesystem and a small writable `/tmp` (C-0017); the rest explained below | ✅ Done 2026-11-29 |
-| **Backups and a restore drill** | `pg_dump` and `nodetool snapshot` copied off the node; restored into a scratch database and keyspace (never over live data) and compared | In progress |
+| **Backups and a restore drill** | `make k8s-backup env=…`: a `pg_dump` of Postgres and a flushed `nodetool snapshot` of every application keyspace, copied off the node into the private folder with SHA-256 sums. `make k8s-restore-drill env=…`: the dump restored onto a fresh, throwaway Postgres server (a pod of the same image) and compared table by table; the event store's snapshot loaded with `nodetool import` into a scratch keyspace and compared partition by partition with live. Never over live data | ✅ Done 2026-11-29: staging drill all passed (316 s), prod backed up |
 
 ### Egress in detail
 
@@ -97,6 +97,23 @@ monitoring charts (service-account tokens they use, no CPU limits on some), and 
 Three point at the cluster itself: **C-0066 etcd encryption** (the next step of this ADR), **C-0067 audit logs**
 (not configured: a known limitation) and **C-0068 PodSecurityPolicy** (an obsolete control: PSP was removed in
 Kubernetes 1.25, replaced by Pod Security Admission, which this ADR enforces).
+
+### Backups in detail
+
+- **What is backed up:** Postgres `portfolio` (accounts, holdings, reservations, settlements: the money) and the
+  Cassandra keyspaces `matching_engine` (the event store: the market's source of truth), `order_service`,
+  `market_data` and `sre_agent`. Redpanda is not: its topics hold seven days of messages that the stores have already
+  applied (and a data reset recreates them anyway).
+- **Measured on staging (2026-11-29):** the backup takes about 50 s (a 66 MB dump, a 627 MB snapshot archive). The
+  drill restored the dump onto a fresh Postgres in 5.5 s with all 8 tables identical to the dump (about 1.65 million
+  rows), and loaded the event store's 6 tables into a scratch keyspace in 12 s, every (ticker, day) partition's
+  event count and last sequence equal to live (884,801 events) and all 370 book snapshots equal.
+- **Found on the way:** the first drill restored into a scratch database *inside* the live Postgres container; the
+  restore pushed that container past its 256 MiB limit and the live Postgres restarted (it recovered by itself, no
+  data lost). The restore now runs on a separate, throwaway Postgres pod. Cassandra's import stays in the live node
+  (into a scratch keyspace): its peak memory during the backup was 1,288 of 2,048 MiB, and a throwaway Cassandra
+  would not fit beside both environments in the laptop's memory.
+- **Restoring over live data** wipes what is there, so it is a person's job; the steps are in the runbook.
 
 ## Alternatives considered
 

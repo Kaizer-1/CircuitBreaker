@@ -119,6 +119,26 @@ anything that slips through is off the screen with **B**.
 | The agent opens incidents about 10 s late, after the laptop slept (a rehearsal's `make demo-chaos` prints "detect" above about 5 s; normal is 0–5 s) | Prometheus' rule evaluation runs behind its own schedule: on `http://localhost:9090` (Alerts, or Status → Rule health) a group's last evaluation is more than 10 s ago. Not a sign: the gap between Prometheus' scrape of itself and its rules' evaluation stamps, which can read anything up to 10 s on a healthy Prometheus (found 2026-11-28, after a restart that left it at 6.9 s and detect at 1–2 s) | Restart Prometheus: `kubectl -n observability delete pod prometheus-kube-prometheus-stack-prometheus-0` (its data is on a volume and survives, the agent's traffic baseline and release history too). Found on 2026-11-27: after a night's sleep every alert became visible about 10 s after its own firing time (detect 11–14 s); after the restart, 0–5 s. Step 0's morning restart avoids it |
 | Something is broken and there is no time to fix it | — | Fall back to the last known-good version (§4) |
 
+### Restoring a backup over live data (a person, only if the data is lost)
+
+Backups are taken with `make k8s-backup env=prod` (into `private/backups/prod/<UTC time>/`) and proven with `make
+k8s-restore-drill env=staging`. Restoring over live data replaces it, so a person runs these, with the environment's
+services scaled to 0 first (as `make k8s-data-reset` does). A restore of staging's 66 MB dump inside the Postgres
+container needed more than its 256 MiB limit (found by the first drill), so for the restore write
+`postgres: {resources: {limits: {memory: 768Mi}}}` in `deploy/envs/<env>/postgres.yaml` (within the namespace's
+ResourceQuota) and set it back after:
+
+```bash
+B=private/backups/prod/<UTC time>
+# Postgres: drop and recreate the database from the dump
+kubectl -n prod exec -i postgres-0 -- pg_restore -U postgres -d portfolio --clean --if-exists < $B/portfolio.dump
+# Cassandra: for each table of a keyspace, TRUNCATE it, then load the snapshot's files into it
+kubectl -n prod exec -i cassandra-0 -- tar xzf - -C /var/lib/cassandra/restore < $B/cassandra.tar.gz
+kubectl -n prod exec cassandra-0 -- nodetool import <keyspace> <table> /var/lib/cassandra/restore/<keyspace>/<table dir>/snapshots/<tag>
+```
+
+Then start the services at the chart's counts. The tag is in the backup's `manifest.json`.
+
 ## 4. Fallback: the last known-good version
 
 Annotated Git tags mark versions that were verified end to end. Falling back changes the code, not the data, so it
