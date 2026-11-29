@@ -197,7 +197,9 @@ from the first click to the last outcome on staging (seven runs, 2026-11-27/28; 
 The bad deploy and the Git revert pull request are shown by the recorded backup video (rehearsed with
 `make demo-chaos mode=full`), not live: every order-service scenario affects order-service, so chaos-service runs them
 one after another, and with the agent's 5-minute cooldown on order-service the full sequence takes about 9 minutes
-(measured 542 s on staging, 2026-11-27).
+(measured 542 s on staging, 2026-11-27; 659 s in the prod rehearsal of 2026-11-29, about 2½ minutes of it
+the database decline's incident waiting behind a second panic alert: the agent keeps one open incident per
+service, so `make demo-chaos` now starts each scenario only once its service is quiet).
 
 ### Recording the backup video (on staging, before any call)
 
@@ -377,7 +379,7 @@ A: Every scenario but the leak affects order-service, and two experiments may ru
 services, so they go one after another; after the agent acts on order-service it may not act there again for 5
 minutes (a guardrail nobody can lift at run time). The full sequence, with the bad deploy, therefore takes about
 9 minutes (542 s measured). The live demo has 7 minutes in all, so it shows the leak, the panic sell and the database
-decline overlapping (about 4 minutes: 235–250 s measured) and the bad deploy with its Git revert on a recorded video.
+decline overlapping (about 4 minutes: 235–270 s measured on staging and prod) and the bad deploy with its Git revert on a recorded video.
 
 **Q: Why run the warm-up spike in approval mode?**
 A: The agent would scale order-service itself, using one of its six actions an hour and starting the 5-minute

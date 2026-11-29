@@ -2978,6 +2978,14 @@ def wait_until(what: str, done: Any, timeout: float, every: float = 2.0) -> bool
     return False
 
 
+def service_quiet(env: str, service: str) -> bool:
+    """No alert on `service` is firing and none of its incidents is still open."""
+    if any(a["labels"].get("service") == service for a in firing(env).values()):
+        return False
+    items = chaos_call(env, "GET", "/v1/incidents?limit=30")["items"]
+    return not any(i["service"] == service and i["status"] != "RESOLVED" for i in items)
+
+
 def experiment_running(env: str, experiment_id: str) -> bool:
     items = chaos_call(env, "GET", "/v1/chaos/experiments")["items"]
     return any(e["experiment_id"] == experiment_id and e["status"] == "RUNNING" for e in items)
@@ -3083,6 +3091,17 @@ def check_demo(args: argparse.Namespace) -> bool:
                 )
                 if earlier == "panic":  # phones must be able to sell again before the next one
                     ok &= check_market_after_panic(env, experiments["panic"], result)
+                # The agent keeps one open incident per service: an order-service alert still
+                # firing from the step before (a second panic alert, prod full rehearsal
+                # 2026-11-29) would hold the next scenario's incident back (148 s there). Click
+                # only once the service is quiet; a time-out is reported, not failed.
+                quiet_service = AGENT_EXPECT[key][0]
+                wait_until(
+                    f"{quiet_service} quiet (no alert firing, no open incident)",
+                    lambda s=quiet_service: service_quiet(env, s),
+                    timeout=300,
+                    every=5,
+                )
                 if when.endswith("+cooldown"):
                     ok &= wait_until(
                         "the agent's cooldown on order-service",
