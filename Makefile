@@ -148,10 +148,10 @@ platform-plan: ## Platform: show what make platform would change (Terraform plan
 	@$(TF) init -input=false >/dev/null
 	@$(TF) plan $(TF_VARS)
 
-platform: ## Platform: cluster, namespaces, Traefik, monitoring, Sealed Secrets, Argo CD from nothing (plan, ask, apply)
+platform: ## Platform: cluster, namespaces, Traefik, monitoring, Sealed Secrets, Argo CD from nothing (plan, ask, apply; refuses to delete the cluster)
 	@python3 scripts/k8s.py charts
 	@$(TF) init -input=false >/dev/null
-	@$(TF) apply $(TF_VARS)
+	@python3 scripts/k8s.py platform -- $(TF_VARS)
 	@python3 scripts/k8s.py argo-agent-token
 
 sync: ## GitOps: ask Argo CD to look at Git now (it polls every 30 s): make sync [env=staging] [s=<service>] [apply=yes]
@@ -244,7 +244,7 @@ test-k8s: ## Kubernetes smoke test: k8s-up, every pod ready, demo trade, bots 2 
 	@python3 scripts/k8s.py up --env $(if $(env),$(env),prod)
 	@python3 scripts/k8s_checks.py --env $(if $(env),$(env),prod) smoke
 
-k8s-check: ## Kubernetes checks: make k8s-check c=netpol|kill|scale|alerts|url|chaos|agent [args="..."] (they change the system on purpose)
+k8s-check: ## Kubernetes checks: make k8s-check c=netpol|rbac|etcd|kill|scale|alerts|url|chaos|agent [args="..."] (they change the system on purpose)
 	@python3 scripts/k8s_checks.py --env $(if $(env),$(env),prod) $(c) $(args)
 
 k8s-backup: ## Back up one environment's data stores into private/backups/<env>/ (pg_dump, Cassandra snapshot): make k8s-backup env=prod

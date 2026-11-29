@@ -16,6 +16,8 @@
     images [svc ...]         build changed images, push them to the local registry
     charts                   download the pinned third-party charts once (make platform needs them)
     registry                 start the local registry and connect it to the cluster (Terraform)
+    etcd-key                 make the etcd encryption key once, or check the one kept (Terraform)
+    platform [terraform -var ...]  make platform: plan, refuse to delete the cluster, ask, apply
     reset                    DELETE the cluster and all its data (asks; run by a person)
 
 The platform itself (cluster, namespaces, Traefik, monitoring, Sealed Secrets, Argo CD) is
@@ -58,6 +60,10 @@ MANIFEST_TYPES = ", ".join(
 )
 # Image tags chosen by `images`, read by `up` (git-ignored: build/).
 TAGS_FILE = ROOT / "build" / "k8s" / "image-tags.json"
+# The etcd encryption key (ADR-0022): a bootstrap secret, git-ignored, mounted into the node by
+# infra/kind/cluster.yaml.
+ETCD_KEY_FILE = ROOT / "private" / "etcd-encryption" / "encryption-config.yaml"
+PLATFORM_PLAN = ROOT / "build" / "platform.tfplan"
 
 # What gets an image, and where it is built from.
 IMAGES = {
@@ -1327,6 +1333,96 @@ def cmd_registry(_: argparse.Namespace) -> None:
     connect_registry()
 
 
+def etcd_key_fingerprint() -> str:
+    """The kept key's fingerprint (16 hex of its SHA-256): safe to print, compare to the backup."""
+    import base64
+
+    where = ETCD_KEY_FILE.relative_to(ROOT)
+    text_ = ETCD_KEY_FILE.read_text()
+    found = re.findall(r"^\s*secret:\s*(\S+)\s*$", text_, re.M)
+    if "kind: EncryptionConfiguration" not in text_ or len(found) != 1:
+        sys.exit(f"{where}: not the EncryptionConfiguration etcd-key writes")
+    key = base64.b64decode(found[0], validate=True)
+    if len(key) != 32:
+        sys.exit(f"{where}: the key is {len(key)} bytes, secretbox needs 32")
+    return hashlib.sha256(key).hexdigest()[:16]
+
+
+def cmd_etcd_key(_: argparse.Namespace) -> None:
+    """Make the etcd encryption key once; one already there is kept (a new one reads nothing)."""
+    import base64
+    import secrets
+
+    where = ETCD_KEY_FILE.relative_to(ROOT)
+    if ETCD_KEY_FILE.exists():
+        print(f"etcd encryption key kept: {where} (fingerprint {etcd_key_fingerprint()})")
+        return
+    ETCD_KEY_FILE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    key = base64.b64encode(secrets.token_bytes(32)).decode()
+    # secretbox (XSalsa20 + Poly1305) for Secrets; identity last, so a Secret written before
+    # encryption was on can still be read (and is encrypted when next written).
+    config = (
+        "# etcd encryption at rest (ADR-0022), made by scripts/k8s.py etcd-key. NEVER commit;\n"
+        "# back up with private/: the cluster cannot start or read a Secret without this file.\n"
+        "apiVersion: apiserver.config.k8s.io/v1\n"
+        "kind: EncryptionConfiguration\n"
+        "resources:\n"
+        "  - resources: [secrets]\n"
+        "    providers:\n"
+        "      - secretbox:\n"
+        "          keys:\n"
+        "            - name: key1\n"
+        f"              secret: {key}\n"
+        "      - identity: {}\n"
+    )
+    partial = ETCD_KEY_FILE.with_suffix(".partial")
+    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as file:
+        file.write(config)
+    partial.replace(ETCD_KEY_FILE)
+    print(f"new etcd encryption key: {where} (fingerprint {etcd_key_fingerprint()})")
+    print("   back it up off the laptop with the rest of private/, like the sealing key")
+
+
+def cmd_platform(args: argparse.Namespace) -> None:
+    """make platform: plan, refuse a plan that deletes the cluster, ask, apply exactly that plan.
+
+    The cluster's settings (infra/kind/cluster.yaml) cannot change in place: Terraform would delete
+    the cluster and every environment's data with it. That is a reset, which a person runs first
+    (CONFIRM=yes make k8s-reset deletes the cluster and Terraform's state; then this creates it).
+    """
+    tf = ["terraform", f"-chdir={TERRAFORM_DIR}"]
+    tf_args = [arg for arg in args.tf_args if arg != "--"]
+    PLATFORM_PLAN.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # The cluster alone first: when it would be replaced, the full plan cannot even be made
+        # (the Kubernetes providers lose their endpoint), so this is what tells the person why.
+        cluster = "module.kind_cluster.kind_cluster.this"
+        target = [f"-target={cluster}", f"-out={PLATFORM_PLAN}"]
+        run([*tf, "plan", "-input=false", *target, *tf_args], capture=True)
+        shown = json.loads(run([*tf, "show", "-json", str(PLATFORM_PLAN)], capture=True))
+        if any(
+            change["address"] == cluster and "delete" in change["change"]["actions"]
+            for change in shown.get("resource_changes", [])
+        ):
+            sys.exit(
+                "REFUSED: make platform would delete the cluster and ALL its data: its settings\n"
+                "(infra/kind/cluster.yaml) changed, and a kind cluster cannot change in place.\n"
+                "A person resets first, then make platform creates the new cluster:\n"
+                "   CONFIRM=yes make k8s-reset"
+            )
+        run([*tf, "plan", "-input=false", f"-out={PLATFORM_PLAN}", *tf_args])
+        try:
+            answer = input("\nApply this plan? Only 'yes' is accepted: ")
+        except EOFError:
+            answer = ""
+        if answer.strip() != "yes":
+            sys.exit("Apply cancelled.")
+        run([*tf, "apply", "-input=false", str(PLATFORM_PLAN)])
+    finally:
+        PLATFORM_PLAN.unlink(missing_ok=True)
+
+
 def cmd_reset(args: argparse.Namespace) -> None:
     if os.environ.get("CONFIRM") != "yes":
         answer = input(
@@ -1393,6 +1489,12 @@ def main() -> None:
         func=cmd_prepull
     )
     sub.add_parser("registry").set_defaults(func=cmd_registry)
+    sub.add_parser("etcd-key", help="make the etcd encryption key once (Terraform)").set_defaults(
+        func=cmd_etcd_key
+    )
+    platform = sub.add_parser("platform", help="make platform: plan, guard, ask, apply")
+    platform.add_argument("tf_args", nargs=argparse.REMAINDER, help="terraform -var arguments")
+    platform.set_defaults(func=cmd_platform)
     run_ = sub.add_parser("run", help="run a scripts/ check against the cluster")
     run_.add_argument("--env", choices=["prod", "staging"], default="prod")
     run_.add_argument("script")

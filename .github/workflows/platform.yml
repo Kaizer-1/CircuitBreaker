@@ -13,6 +13,7 @@ on:
       - "deploy/envs/staging/**"
       - "deploy/profiles/**"
       - "scripts/k8s.py"
+      - "scripts/k8s_checks.py"
       - "scripts/smoke.py"
       - ".github/workflows/platform.yml"
   workflow_dispatch:
@@ -75,6 +76,9 @@ jobs:
           # The slim profile's memory, as Docker sees the node (the RAM table in deployment doc section 3).
           echo "NODE_MEM=$(docker stats --no-stream --format '{{.MemUsage}}' circuitbreaker-control-plane)" >> "$GITHUB_ENV"
           nproc; free -m
+      # ADR-0022: the cluster was made with an etcd encryption key (made here, thrown away with the runner).
+      - name: 5. Secrets encrypted at rest in etcd
+        run: python3 scripts/k8s_checks.py --env staging etcd
       - name: What went wrong (on failure)
         if: failure()
         run: |
@@ -84,7 +88,7 @@ jobs:
           for j in $(kubectl --context kind-circuitbreaker get jobs -n staging -l app.kubernetes.io/name=smoke-test -o name); do
             echo "== $j"; kubectl --context kind-circuitbreaker logs -n staging "$j" --tail=40 || true
           done
-      - name: 5. Destroy (always)
+      - name: 6. Destroy (always)
         if: always()
         run: |
           start=$(date +%s)

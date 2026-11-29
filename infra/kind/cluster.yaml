@@ -34,6 +34,27 @@ nodes:
         hostPort: 9090
         listenAddress: "127.0.0.1"
         protocol: TCP
+    # Secrets encrypted at rest in etcd (ADR-0022). The key is a bootstrap secret like the sealing key: never in Git,
+    # made once by make platform (scripts/k8s.py etcd-key) in private/etcd-encryption/ (git-ignored) and backed up
+    # with private/. hostPath is relative to the repository; the kind-cluster module makes it absolute. The API
+    # server reads the file at every start: without it, or with another key, it cannot start or read any Secret.
+    extraMounts:
+      - hostPath: private/etcd-encryption
+        containerPath: /etc/kubernetes/encryption
+        readOnly: true
+    kubeadmConfigPatches:
+      - |
+        kind: ClusterConfiguration
+        apiServer:
+          extraArgs:
+            - name: encryption-provider-config
+              value: /etc/kubernetes/encryption/encryption-config.yaml
+          extraVolumes:
+            - name: encryption
+              hostPath: /etc/kubernetes/encryption
+              mountPath: /etc/kubernetes/encryption
+              readOnly: true
+              pathType: Directory
 # Images come from the local registry `localhost:5001` (a registry container on kind's Docker network). kind v0.27+
 # node images already read /etc/containerd/certs.d; scripts/k8s.py writes the hosts.toml that points
 # localhost:5001 at the registry container.
