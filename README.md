@@ -420,6 +420,11 @@ own sealing key, and CI pushes images to your GHCR ([developer setup §11](docs/
 - The live demo shows three of the four scenarios. The bad deploy and its Git revert are on a recorded video,
   because three scenarios hit order-service, and the agent's 5-minute cooldown there stretches the full sequence to
   about 9 minutes.
+- The agent keeps one open incident per service. A second, different failure on that service waits until the first
+  incident closes: in a prod rehearsal the database decline's incident opened **148 s** after its alert, behind a
+  latency alert left over from the panic sell (normally 0–5 s). The real fix is to correlate concurrent alerts on one
+  service into one incident
+  ([SRE agent design §11](docs/03-architecture/05-sre-agent-design.md#a-known-limit-one-open-incident-per-service)).
 - Time travel refuses moments older than 24 hours (`TIME_BEFORE_HORIZON`). All events are kept, but the snapshots a
   fast seek starts from are thinned and expire after a day.
 - "Alert cleared" lags the real recovery. The latency alert looks at a 30-second window, so after the panic sell's

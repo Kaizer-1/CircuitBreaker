@@ -41,6 +41,9 @@ flowchart TD
 
 The loop is **observe → decide → guard → (approve) → act → verify**, repeated at most three times per incident.
 
+A service has **at most one open incident**: a second alert on a service that already has one opens nothing until
+that incident closes. That is a known limit, measured in [§11](#a-known-limit-one-open-incident-per-service).
+
 ## 2. Inputs: what the agent sees
 
 All evidence is collected by deterministic code (the **evidence collector**) — not by the LLM. The collector is an
@@ -524,6 +527,30 @@ alert became visible late; restarting Prometheus fixed it (runbook §3).
 reuses that ReplicaSet and its pods do not "first run" now, so the pre-check finds no sync just before it and answers
 `NOT_NEEDED`. That errs on the safe side (no wrong revert), and Argo CD shows the Application `Synced` to the bad
 commit, for a person to revert.
+
+### A known limit: one open incident per service
+
+> 🧩 **Our own measurement** (prod full rehearsal, 2026-11-29, the bots trading, mains power).
+
+The agent keeps at most one open incident per service (§1). An alert on a service that already has an open incident
+waits, and a second, **different** failure on the same service is not looked at until the first incident closes.
+
+What happened: the panic sell fired two order-service alerts at 10:03:19 UTC. The first became the panic's incident
+(scaled to 5, recovered). The second, `OrderServiceHighLatency`, waited and opened its own incident at 10:05:07
+(`do_nothing`: the scale had been done). The database decline started 2 s later; its slow reservations kept that
+latency alert firing, so the incident stayed open. The decline's own alert, `OrderServiceCircuitOpen`, fired at
+10:05:19, and its incident opened only at 10:07:47, **148 s** after its alert and 4 s after the other one closed
+(every other run: 0–5 s). The outcome was right (`do_nothing`, escalated, naming Postgres), only late.
+
+Not fixed in the agent. The demo choreography now starts a scenario only once its service is quiet (no alert firing,
+no open incident), so the demo shows the agent at its normal speed; a real incident would still wait.
+
+**What a real fix would be:** correlate the concurrent alerts on one service into **one incident**. An alert that
+fires while its service has an open incident is attached to it (as after-effects and symptoms already are, §7). The
+next round's evidence then carries both alerts, so the model can see a new failure (the circuit open) beside the old
+one and choose for both. A single incident still stops two incidents fighting over one Deployment, which is why the
+rule exists. It changes the incident aggregate, the guardrail that counts actions per incident and the evaluation
+cases, so it is a Phase 8 "Later" item, not a demo-week change.
 
 ## Common questions
 
