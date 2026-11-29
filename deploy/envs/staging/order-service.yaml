@@ -5,6 +5,3 @@ order-service:
   image:
     registry: ghcr.io/kaizer-1
     tag: "4bede833b0eb"
-  resources:
-    requests: {cpu: 100m, memory: 32Mi}
-    limits: {cpu: 500m, memory: 44Mi}
