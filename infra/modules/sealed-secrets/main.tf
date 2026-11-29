@@ -27,5 +27,6 @@ resource "helm_release" "controller" {
   namespace  = "kube-system"
   values     = [file("${var.repo_root}/infra/platform/sealed-secrets.yaml")]
   wait       = true
+  atomic     = true # a failed install is purged, so the next apply installs it again cleanly
   depends_on = [terraform_data.restore_key]
 }

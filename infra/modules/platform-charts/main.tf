@@ -51,6 +51,7 @@ resource "helm_release" "traefik" {
   create_namespace = true
   values           = [file("${local.values}/traefik.yaml")]
   wait             = true
+  atomic           = true # a failed install is purged, so the next apply installs it again cleanly
 }
 
 resource "helm_release" "kube_prometheus_stack" {
@@ -59,6 +60,7 @@ resource "helm_release" "kube_prometheus_stack" {
   namespace  = kubernetes_namespace_v1.observability.metadata[0].name
   values     = [file("${local.values}/kube-prometheus-stack.yaml")]
   wait       = true
+  atomic     = true # a failed install is purged, so the next apply installs it again cleanly
   timeout    = 600
   depends_on = [kubernetes_secret_v1.grafana_admin]
 }
@@ -69,6 +71,7 @@ resource "helm_release" "loki" {
   namespace = kubernetes_namespace_v1.observability.metadata[0].name
   values    = [file("${local.values}/loki.yaml")]
   wait      = true
+  atomic    = true # a failed install is purged, so the next apply installs it again cleanly
   timeout   = 600
   # Loki's ServiceMonitor needs the Prometheus Operator's CRDs.
   depends_on = [helm_release.kube_prometheus_stack]
@@ -80,12 +83,16 @@ resource "helm_release" "alloy" {
   namespace  = kubernetes_namespace_v1.observability.metadata[0].name
   values     = [file("${local.values}/alloy.yaml")]
   wait       = true
+  atomic     = true # a failed install is purged, so the next apply installs it again cleanly
   depends_on = [helm_release.loki]
 }
 
 # Pod Security for the namespaces Terraform doesn't create itself (Phase 8, ADR-0022).
 # traefik: privileged, on purpose: it binds the node's ports 80 and 8090 (hostPort) so phones reach the laptop,
-# which "baseline" refuses. local-path-storage (kind's volume provisioner): baseline, which it meets.
+# which "baseline" refuses. local-path-storage (kind's volume provisioner): privileged too, on purpose: it creates
+# (and deletes) each volume's directory on the node with a short-lived helper pod that mounts that hostPath. Its own
+# pod meets baseline, which is why a check of the running pods missed it; a brand-new cluster's first volumes found it
+# (2026-11-29: Loki's and Prometheus' volumes stayed Pending, "violates PodSecurity baseline: hostPath volumes").
 resource "kubernetes_labels" "pod_security_traefik" {
   api_version = "v1"
   kind        = "Namespace"
@@ -107,7 +114,7 @@ resource "kubernetes_labels" "pod_security_local_path" {
     name = "local-path-storage"
   }
   labels = {
-    "pod-security.kubernetes.io/enforce" = "baseline"
+    "pod-security.kubernetes.io/enforce" = "privileged"
     "pod-security.kubernetes.io/warn"    = "baseline"
     "pod-security.kubernetes.io/audit"   = "baseline"
   }

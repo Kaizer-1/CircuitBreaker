@@ -56,6 +56,7 @@ resource "helm_release" "argo_cd" {
   namespace  = kubernetes_namespace_v1.argocd.metadata[0].name
   values     = [file("${var.repo_root}/infra/platform/argo-cd.yaml")]
   wait       = true
+  atomic     = true # a failed install is purged, so the next apply installs it again cleanly
   timeout    = 600
   depends_on = [kubernetes_secret_v1.repository]
 }
