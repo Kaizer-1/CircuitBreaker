@@ -822,6 +822,15 @@ infra/
   create–check–destroy test of `envs/local` in a runner is PR 6c's (a slim profile; the full system does not fit
   the runner, section 4).
 
+### Data backups and the restore drill
+
+`make k8s-backup env=prod` copies Postgres (`pg_dump`) and every application keyspace of Cassandra (a flushed
+`nodetool snapshot`) off the node into the git-ignored private folder, with SHA-256 sums; `make k8s-restore-drill
+env=staging` proves a backup restores: onto a fresh, throwaway Postgres server (compared table by table with the
+dump) and into a scratch Cassandra keyspace (the event store, compared partition by partition with live). Measured,
+and what it found: [ADR-0022](../adr/0022-kubernetes-security-hardening.md#backups-in-detail). Restoring over live
+data is a person's job ([runbook §3](../demo-runbook.md)).
+
 ### Secrets: sealing, backing up the key, rotating
 
 | Task | How | Notes |
