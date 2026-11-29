@@ -221,18 +221,10 @@ untouched, and **not while anything runs on prod** (the node's CPU is shared). A
    the Incident view once near the end. If it doesn't say `all passed`, record it again after 15 minutes.
 4. **Wait for order-service's cooldown** (5 minutes after its last action; the control room counts it down).
 5. **Part 2, a bad release from Git (about 8 minutes):**
-   - Make the bad release on a branch and open its pull request:
-     ```
-     git switch -c video/bad-release origin/main
-     # in deploy/envs/staging/order-service.yaml, under order-service: (order-service needs about 60 MiB)
-     #   resources:
-     #     requests: {cpu: 100m, memory: 32Mi}
-     #     limits: {cpu: 500m, memory: 44Mi}
-     git commit -am "chore(staging): order-service memory limit 44Mi (a deliberately bad release for the video)"
-     git push -u origin video/bad-release
-     gh pr create --title "chore(staging): order-service memory limit 44Mi" --body "A deliberately bad release for the backup video (ADR-0016)."
-     ```
-   - **On camera:** merge it, `gh pr merge <n> --merge --admin`. Argo CD syncs within about 30 s; Argo CD's tab
+   - The bad release is already prepared: **PR #41** (branch `video/bad-release`, checked out in `build/wt-video`),
+     one change, staging's order-service memory limit 44Mi (it needs about 60 MiB). Don't create the branch again;
+     before recording, check it is still open and mergeable: `gh pr view 41 --json state,mergeable`.
+   - **On camera:** merge it, `gh pr merge 41 --merge --admin`. Argo CD syncs within about 30 s; Argo CD's tab
      shows the new ReplicaSet; its pod is killed for running out of memory again and again while the old pods
      serve.
    - The agent opens an incident (PodCrashLooping), rolls order-service back through the Kubernetes API, and its
@@ -240,7 +232,7 @@ untouched, and **not while anything runs on prod** (the node's CPU is shared). A
      it). Argo CD shows order-service `OutOfSync`: the cluster runs the old release, Git still says the bad one.
    - **On camera:** open the App's pull request (one file, the revert), merge it with `gh pr merge <n> --merge
      --admin`. Argo CD returns to `Synced` within about 30 s **with no new rollout**: Git now says what already runs.
-   - Stop the recording. `git switch main && git branch -D video/bad-release`.
+   - Stop the recording. `git worktree remove build/wt-video` (the branch's working copy; `main` stays checked out).
 6. **Keep it:** trim the waiting, export at 1080p, watch it once to the end. One copy on the laptop's desktop (check
    it plays with Wi-Fi off), one off the laptop. Then `make k8s-bots-stop env=staging` and prod's bots back on if
    the laptop stays warm.
@@ -295,7 +287,8 @@ section 4), so a tag still names exactly the code that was verified.
 
 | Tag | Verified | Runs on |
 |---|---|---|
-| **`v0.7-demoable`** (preferred) | Phase 7: chaos-service with four scenarios and the control room, the SRE agent (the model picks one of four tools, guardrails in code, the rule-based fallback, approval mode, the Git revert step), the Grafana *Incident view*, `make demo-chaos` and `make k8s-data-reset`; plus everything in `v0.6-demoable`. CI green (run 46142381070). **Verified on staging** (the short demo 235–250 s over seven runs, the full sequence 542 s, the evaluation 69 of 69). **At this tag prod still runs the Phase 6 images** (`a3e1a35f85c2`: no agent, no chaos) until the Phase 8 promotion; once prod is promoted and rehearsed, a newer tag will name that state. Same tickers and snapshot tables as `v0.6-demoable` | Compose **and** the GitOps cluster |
+| **`v0.8-demoable`** (preferred) | Phase 8: the Kubernetes security hardening ([ADR-0022](adr/0022-kubernetes-security-hardening.md): outgoing traffic denied by default, Pod Security `restricted`, the RBAC audit, the image-scan fixes, backups with a restore drill, secrets encrypted at rest in etcd), the leaderboard ranking only traders who have traded, the DORA report, and this runbook's ready-from-cold routine; plus everything in `v0.7-demoable`. **Prod runs the agent and chaos** (the Phase 7 images, promoted in PRs #28 and #31). **Verified on prod** (2026-11-29, a rebuilt cluster): 9 of 9 smoke tests in both environments, every etcd secret encrypted, the warm-up spike in approval mode, the full sequence (659 s) and the short demo three times (252–270 s), all passed. Same tickers and snapshot tables as `v0.7-demoable`; its only schema change is an added Postgres index, so `v0.7-demoable` can still read its data | Compose **and** the GitOps cluster |
+| `v0.7-demoable` | Phase 7: chaos-service with four scenarios and the control room, the SRE agent (the model picks one of four tools, guardrails in code, the rule-based fallback, approval mode, the Git revert step), the Grafana *Incident view*, `make demo-chaos` and `make k8s-data-reset`; plus everything in `v0.6-demoable`. CI green (run 46142381070). **Verified on staging** (the short demo 235–250 s over seven runs, the full sequence 542 s, the evaluation 69 of 69). **At this tag prod still runs the Phase 6 images** (`a3e1a35f85c2`: no agent, no chaos): falling back to it takes the agent out of prod. Same tickers and snapshot tables as `v0.6-demoable` | Compose **and** the GitOps cluster |
 | `v0.6-demoable` | Phase 6: the platform from `make platform` (Terraform), Argo CD deploying both environments from Git, Sealed Secrets, CI images on GHCR (prepulled for the offline hotspot), the first prod release through `make promote` (PR #12, 9 of 9 smoke tests); plus everything in `v0.5.3-demoable`. CI green. Same data as `v0.5.3-demoable` | Compose **and** the GitOps cluster |
 | `v0.5.3-demoable` | Cassandra sized for its container, the bounded snapshot tables (`book_snapshots_by_hour`, a 24-hour time-travel horizon), the traffic spike calibrated to 110 requests/s, plus everything in `v0.5.2-demoable`; CI green. **Before GitOps:** on Kubernetes it runs only on a cluster made by `make k8s-up` (a person resets the GitOps cluster first) | Compose **and** Kubernetes (`make k8s-up`) |
 | `v0.5.2-demoable` | The professional ticker names (CALVERA, KORVIN, ASTRYX, HELIOR, TAVIRA), plus everything in `v0.5.1-demoable`; CI green. **Cannot read the new snapshot tables:** `v0.5.3` moved the engine's snapshots to `book_snapshots_by_hour` and dropped `book_snapshots`, so this version's engine finds no snapshot and rebuilds every book from all its events (correct, but slow on a long history). A person resets first | Compose **and** Kubernetes |
@@ -306,7 +299,7 @@ section 4), so a tag still names exactly the code that was verified.
 
 ```bash
 make down                                         # stops the containers; volumes (data) are kept
-git switch -c demo-fallback v0.7-demoable         # a branch at the tag (the working tree must be clean)
+git switch -c demo-fallback v0.8-demoable         # a branch at the tag (the working tree must be clean)
 PUBLIC_BASE_URL=http://<LAN IP>:5173 make up      # builds that version's images
 make bots
 ```
@@ -315,7 +308,7 @@ make bots
 Nothing is built: the tag's image tags are the GHCR images already on the node (`make k8s-prepull`).
 
 ```bash
-make platform revision=v0.7-demoable              # Terraform: 1 change (the Applications' target revision); answer yes
+make platform revision=v0.8-demoable              # Terraform: 1 change (the Applications' target revision); answer yes
 make sync env=prod                                # don't wait for the 30-second poll; then make sync (staging)
 make k8s-status                                   # every Application Synced and Healthy at the tag
 ```
