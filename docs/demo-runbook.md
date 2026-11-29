@@ -352,6 +352,11 @@ the rest (PR #29); outgoing connections are denied by default, each component al
 - **Scan the deployed images on a schedule.** CI scans an image when it is built; a CVE published later for an image
   that has not changed shows only on the next pull request (which scans all nine). A weekly job scanning the tags in
   `deploy/envs/` would catch it sooner.
+- **Correlate concurrent alerts on one service into one incident.** The agent keeps one open incident per service,
+  so a second, different failure there waits until the first closes (148 s in the prod rehearsal of 2026-11-29). The
+  fix attaches a new alert to the open incident and gives the next round both alerts
+  ([SRE agent design §11](03-architecture/05-sre-agent-design.md#a-known-limit-one-open-incident-per-service)).
+  It changes the incident aggregate, a guardrail and the evaluation, so not in demo week.
 
 ## Common questions
 
