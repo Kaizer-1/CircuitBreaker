@@ -185,9 +185,9 @@ Kubernetes' Pod Security Admission checks every pod against a named level when i
 [ADR-0022](../adr/0022-kubernetes-security-hardening.md)). **staging and prod enforce `restricted`:** a pod must run as
 a non-root user, may not escalate privileges, drops every Linux capability and uses the RuntimeDefault seccomp
 profile. The services always did; the data stores and their init jobs now start as their image's own user
-(Cassandra and Postgres 999, Redpanda 101). argocd enforces `restricted` too and local-path-storage `baseline`;
-observability (Grafana Alloy reads the node's log files) and traefik (it binds the node's ports for the phones) are
-`privileged` on purpose, warned at `baseline`. The labels are Terraform's (`infra/modules/environment`,
+(Cassandra and Postgres 999, Redpanda 101). argocd enforces `restricted` too; local-path-storage (the volume
+provisioner's helper pods mount each new volume's directory), observability (Grafana Alloy reads the node's log files)
+and traefik (it binds the node's ports for the phones) are `privileged` on purpose, warned at `baseline`. The labels are Terraform's (`infra/modules/environment`,
 `argo-cd`, `platform-charts`). Tested: a root pod with no security settings is refused in both namespaces. The
 services also state their user and run with a read-only root filesystem and a small writable `/tmp`
 (`global.servicesHardened`); web and the data stores keep a writable one, because they write their configuration at
