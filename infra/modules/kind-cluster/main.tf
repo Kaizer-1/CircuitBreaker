@@ -13,9 +13,19 @@ locals {
   config = yamldecode(file(var.config_file))
 }
 
+# The etcd encryption key (ADR-0022) must exist before the node starts, as the API server reads it at start. Made
+# once, kept outside Terraform's state (private/etcd-encryption/, git-ignored): a key already there is reused, so a
+# rebuilt cluster keeps the key that is backed up.
+resource "terraform_data" "etcd_key" {
+  provisioner "local-exec" {
+    command = "python3 ${var.repo_root}/scripts/k8s.py etcd-key"
+  }
+}
+
 resource "kind_cluster" "this" {
   name           = local.config.name
   wait_for_ready = true
+  depends_on     = [terraform_data.etcd_key]
   # The provider also writes its own kubeconfig, holding the cluster's client key, as infra/envs/local/
   # circuitbreaker-config (git-ignored); kind adds the context kind-circuitbreaker to ~/.kube/config, which make and
   # kubectl use. (Moving that file later would make Terraform replace the cluster.)
@@ -30,6 +40,17 @@ resource "kind_cluster" "this" {
         role   = node.value.role
         image  = node.value.image
         labels = try(node.value.labels, null)
+
+        kubeadm_config_patches = try(node.value.kubeadmConfigPatches, null)
+
+        dynamic "extra_mounts" {
+          for_each = try(node.value.extraMounts, [])
+          content {
+            host_path      = startswith(extra_mounts.value.hostPath, "/") ? extra_mounts.value.hostPath : "${var.repo_root}/${extra_mounts.value.hostPath}"
+            container_path = extra_mounts.value.containerPath
+            read_only      = try(extra_mounts.value.readOnly, false)
+          }
+        }
 
         dynamic "extra_port_mappings" {
           for_each = try(node.value.extraPortMappings, [])

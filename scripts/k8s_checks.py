@@ -443,6 +443,72 @@ def can_i(env: str, account: str, verb: str, resource: str, namespace: str | Non
     return kubectl(*args, check=False).strip() == "yes"
 
 
+ETCD_PREFIX = b"k8s:enc:secretbox:v1:"
+
+
+def check_etcd(_: argparse.Namespace) -> bool:
+    """Secrets encrypted at rest (ADR-0022): every Secret's bytes in etcd, read straight from etcd
+    (not through the API, which would decrypt them), start with the secretbox prefix; the node uses
+    the key kept in private/. Read-only; prints Secret names and byte prefixes, never values."""
+    import base64
+    import hashlib
+
+    import k8s
+
+    node = "circuitbreaker-control-plane"
+    heading("etcd encryption at rest (the whole cluster)")
+    flags = subprocess.run(  # noqa: S603 (fixed command)
+        ["docker", "exec", node, "cat", "/etc/kubernetes/manifests/kube-apiserver.yaml"],
+        capture_output=True,
+        text=True,
+    ).stdout
+    ok = verdict(
+        "--encryption-provider-config=" in flags, "the API server reads an encryption file"
+    )
+    mounted = subprocess.run(  # noqa: S603 (fixed command)
+        ["docker", "exec", node, "sha256sum", "/etc/kubernetes/encryption/encryption-config.yaml"],
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    kept = k8s.ETCD_KEY_FILE
+    same = (
+        bool(mounted)
+        and kept.exists()
+        and mounted[0] == hashlib.sha256(kept.read_bytes()).hexdigest()
+    )
+    ok &= verdict(same, f"the node's key file is {kept.relative_to(k8s.ROOT)} (same bytes)")
+    tls = [
+        f"--{flag}=/etc/kubernetes/pki/etcd/{name}"
+        for flag, name in (("cacert", "ca.crt"), ("cert", "server.crt"), ("key", "server.key"))
+    ]
+    out = kubectl(
+        "exec",
+        "-n",
+        "kube-system",
+        f"etcd-{node}",
+        "--",
+        "etcdctl",
+        *tls,
+        "get",
+        "/registry/secrets/",
+        "--prefix",
+        "-w",
+        "json",
+    )
+    kvs = json.loads(out).get("kvs", [])
+    plain = []
+    for kv in kvs:
+        if not base64.b64decode(kv["value"]).startswith(ETCD_PREFIX):
+            plain.append(base64.b64decode(kv["key"]).decode())
+    ok &= verdict(
+        bool(kvs) and not plain,
+        f"{len(kvs) - len(plain)} of {len(kvs)} Secrets stored encrypted (secretbox)",
+    )
+    for key in plain[:10]:
+        print(f"       not encrypted: {key}")
+    return ok
+
+
 def check_rbac(args: argparse.Namespace) -> bool:
     env = args.env
     other = "prod" if env == "staging" else "staging"
@@ -3142,6 +3208,9 @@ def main() -> int:
     smoke.set_defaults(func=check_smoke)
     sub.add_parser("netpol").set_defaults(func=check_netpol)
     sub.add_parser("rbac").set_defaults(func=check_rbac)
+    sub.add_parser("etcd", help="Secrets encrypted at rest in etcd (read-only)").set_defaults(
+        func=check_etcd
+    )
     sub.add_parser("kill").set_defaults(func=check_kill)
     scale_ = sub.add_parser("scale")
     # The traffic spike's rate, calibrated on the demo laptop (chaos scenarios section 3.3): above

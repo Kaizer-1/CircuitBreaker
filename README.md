@@ -355,7 +355,8 @@ flowchart TB
 | Control | What it does here | Where |
 |---|---|---|
 | Sealed Secrets | Every service secret is encrypted in Git; the sealing key is backed up off the laptop, and a restore drill passed | [ADR-0019](docs/adr/0019-sealed-secrets-for-gitops.md) |
-| The bootstrap-secret problem | The few secrets needed before Argo CD can decrypt anything (its repo key, its token for the agent) come from Terraform and git-ignored files, never Git | same |
+| etcd encryption at rest | Inside the cluster, Secrets are encrypted in etcd (secretbox) with a key that is never in Git; proven by reading etcd directly | [ADR-0022](docs/adr/0022-kubernetes-security-hardening.md#etcd-encryption-in-detail) |
+| The bootstrap-secret problem | The few secrets needed before Argo CD can decrypt anything (its repo key, its token for the agent, the etcd key) come from Terraform and git-ignored files, never Git | same |
 | NetworkPolicies | Incoming and outgoing connections denied by default in each namespace. Each service accepts only the callers it needs and connects only to what it calls; the agent also reaches Prometheus, Loki, Argo CD and public addresses on 443 for OpenRouter and GitHub. Proven by 30 connection checks in both environments | [deployment §3](docs/03-architecture/07-deployment-and-environments.md#who-may-talk-to-whom-network-policies), [ADR-0022](docs/adr/0022-kubernetes-security-hardening.md) |
 | Least-privilege RBAC | The agent may patch only Deployments in its own namespace; chaos-service's Role names one Deployment | [SRE agent design §5](docs/03-architecture/05-sre-agent-design.md#defence-in-depth-kubernetes-rbac) |
 | GitHub rulesets | `main` changes only through pull requests; `v*` tags can be neither moved nor deleted; tested with `make github-rules-check` (26 of 26) | [deployment §4](docs/03-architecture/07-deployment-and-environments.md#4-cicd-pipeline-github-actions--argo-cd-gitops) |
