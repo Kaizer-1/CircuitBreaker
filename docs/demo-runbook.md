@@ -7,6 +7,27 @@
 > **Runbook:** a step-by-step checklist for running the system on the day, written so that whoever presents can follow
 > it under pressure, with what to do when something goes wrong.
 
+## 0. The day, counted back from presenting
+
+**T** = the moment the demo starts. Each line points to the step that explains it (§1, Kubernetes path). The times
+come from three rules measured in Phases 7 and 8: the agent needs **about 50 minutes of bot traffic** for its
+"normal" baseline; it has **6 actions in any rolling hour** and a 5-minute cooldown per service (a short rehearsal
+uses 2, the full one 3; `make demo-chaos` waits for them by itself); and **no data store restarts and no rollout**
+within 15 minutes before chaos.
+
+| When | Do | Step |
+|---|---|---|
+| **T − 2 days or more** | Prod runs what was promoted (`make promote s=all`, merge, `make sync env=prod`, smoke Jobs `Complete`). Any planned rebuild is done (`k8s-reset` + `make platform`), never later. Copies of `private/` (sealing key, etcd key, secrets) are off the laptop | 1a, 2 |
+| **T − 1 day, at home with internet** | `make k8s-prepull`, then `make k8s-check c=offline` (all passed); `python3 scripts/sealed_secrets.py check --env prod` (no GHCR warning); `make k8s-check c=etcd`; `make k8s-backup env=prod`. Record the backup video now if it isn't recorded yet (§2) | 2b |
+| **T − 3 h 30** | Restart the Mac; mains power; only Docker and one browser; `caffeinate -dims`. `make k8s-up` (starts the stopped node, data kept). Join the hotspot, `make k8s-set-url url=http://<LAN IP>`. `make k8s-prepull` once more before leaving the internet. `make k8s-bots` (prod); `make k8s-bots-stop env=staging` | 0, 1, 2c, 3, 3f |
+| T − 3 h 30 … T − 2 h 40 | Bots trade (the baseline). Meanwhile: `make k8s-status` (QR address, all Synced), Prometheus' rule evaluation less than 10 s behind (§3), `make k8s-test-phone`, `make k8s-passcode` | 3, 3a, 3b |
+| **T − 2 h 40** | Warm-up spike in approval mode: approval on, `make k8s-check c=scale` (PASS), **Decline** the proposal, approval off | 3c |
+| **T − 2 h 30 … T − 1 h 10** | Rehearsals on prod: `make demo-chaos mode=full`, then `make demo-chaos` three times, each all passed. After the first two, the third waits about 45 minutes for the budget (it says so); let it wait | 3d |
+| **T − 1 h 05** | **A person:** `CONFIRM=yes make k8s-data-reset env=prod` (33 s). Then hands off: the bots trade | 3e |
+| T − 1 h … T − 15 min | `python3 scripts/k8s.py run bots_check.py 120` and `... time_travel_check.py 5 5`; check the control room shows **6 actions left** and no cooldowns by T − 15 min (60 minutes after the last rehearsal's last action) | 4 |
+| **T − 30 min** | Projector: dashboard (`?theme=paper`), control room (F6), Grafana *Incident view* in a second tab; scan the QR with one real phone and place an order. Staging's bots off. From now on **no sync, no promote, no merge to `main`, no restart** | 5, 3f |
+| **T** | The 7-minute script (§2) | |
+
 ## 1. Before the audience arrives
 
 | Step | Command or action | Why |
@@ -36,7 +57,7 @@ the cluster, not both (`make down` first): together they do not fit in Docker's 
 | 0 | Step 0 above: the morning restart, mains power, only Docker and one browser open, little swap, `uptime` about 4–6 with the cluster and bots running | The same reasons; the cluster needs more of the laptop than Compose |
 | 1 | `caffeinate -dims` as above; **join the hotspot first** and note the laptop's address (`ipconfig getifaddr en0`) | The QR code needs the address on the network the phones are on |
 | 1a | **Days before:** prod runs what was promoted. `make promote s=all` opens the pull request that gives prod staging's tested images (it says "nothing to promote" when they match); merge it with the command it prints (`gh pr merge <n> --merge --admin`), `make sync env=prod`, and check `kubectl get jobs -n prod -l app.kubernetes.io/name=smoke-test` shows every smoke test `Complete` | Prod changes only through a merged promotion pull request; never on demo day itself |
-| 2 | **A person** runs `CONFIRM=yes make k8s-reset`, then `make platform` (Terraform; answer `yes`), then `make k8s-set-url url=http://<laptop LAN IP>` | A clean cluster built from code; Argo CD deploys prod and staging from Git (all Applications `Synced` and `Healthy`: `make k8s-status`). Needs the sealing key's backup in `private/sealed-secrets/` (else the secrets in Git cannot be decrypted) and `secrets.auto.tfvars`. Data-wiping commands are run by a person. Allow about 10 minutes. The address is kept from then on (restarts, syncs, `k8s-bots`) |
+| 2 | **Only for a planned rebuild, at T − 2 days or earlier** (§0): **a person** runs `CONFIRM=yes make k8s-reset`, then `make platform` (Terraform; answer `yes`), then `make k8s-set-url url=http://<laptop LAN IP>`. On the day itself the cluster is only started (`make k8s-up`) | A clean cluster built from code; Argo CD deploys prod and staging from Git (all Applications `Synced` and `Healthy`: `make k8s-status`). Needs the sealing key's backup in `private/sealed-secrets/` (else the secrets in Git cannot be decrypted) and `secrets.auto.tfvars`; the etcd key in `private/etcd-encryption/` is reused (a new cluster could also start with a new one, which `make platform` makes when there is none). Data-wiping commands are run by a person. Allow about 10 minutes. The address is kept from then on (restarts, syncs, `k8s-bots`) |
 | 2a | `make k8s-passcode` | The presenter's passcode for the dashboard: random since Phase 6 (sealed in Git), not the Compose placeholder |
 | 2b | **The day before, at home (with internet):** `make k8s-prepull`, then `make k8s-check c=offline` (it must say all passed); `python3 scripts/sealed_secrets.py check --env prod` must not warn about the GHCR token | The hotspot has no internet: every image must already be on the node. The check proves pods restart offline and a trade settles. The token only matters for new pulls, but an expired one is a surprise to avoid |
 | 2c | **On the day, before leaving the internet:** `make k8s-prepull` once more (it should pull nothing) | Kubernetes deletes unused images when the disk fills (above 85%); this confirms nothing was removed overnight |
@@ -84,6 +105,31 @@ still open.
 | Time travel | Terminal: on-screen **F5 TIME TRAVEL**; paper: **Time travel** under the masthead. Drag the timeline or click a ▲ ▼ marker; **Space** plays and pauses; speed 1× to 60×; **Verify against live** for the proof; **L** or **Back to live** |
 | Control room | Terminal: on-screen **F6 CONTROL**; paper: **Control room**. Scenarios left (**Start** / **Stop**, **Reset everything**), the agent's live feed right (**Approve** / **Decline** only in approval mode, which stays **off** for the demo), the market strip on top |
 
+### The 7-minute script
+
+Minute by minute from T. The chaos part is exactly the rehearsed short choreography; the minutes around it are
+talk, so they can stretch or shrink, the chaos part can't. Start showing the QR code while people sit down, so most
+have joined before the clock starts.
+
+| Time | On screen | Do and say |
+|---|---|---|
+| 0:00–0:40 | Dashboard (paper), QR code | "A stock exchange on this laptop: nine services on Kubernetes, 20 bots trading five companies. Scan the code: you get ₹1,00,000 of play money." |
+| 0:40–1:40 | Dashboard: chart, book, tape, leaderboard | Ask everyone to buy one company. Their trades appear on the tape; the leaderboard ranks only people who have traded. "Orders match by price, then time; every change is an event in Cassandra." |
+| 1:40–2:40 | Time travel (F5) | Drag back to the biggest ▲ ▼ marker; **Space** to play at 10×; pause; **Verify against live**: "hashes match: the book rebuilt from events equals the live engine's." **L** back to live |
+| 2:40 | Control room (F6) | "Now we break it, and an AI agent fixes it. It sees alerts, metrics and logs, never this panel." |
+| 2:45 | | **Start Memory leak.** "It grows quietly; its alert comes in about three and a half minutes." |
+| 3:05 | Market strip drops, latency rises | **Start Panic sell.** "A traffic spike: order latency climbs past its alert." |
+| ≈ 3:40–3:55 | Feed: scale order-service to 5 | Read the agent's one-line reason aloud; the strip recovers |
+| ≈ 4:15 | | When Panic sell says **Fixed by the agent** and every ticker has bids again: "your orders will be refused for a minute: that is the circuit breaker", then **Start Portfolio database degraded** |
+| ≈ 4:35 | Feed: do nothing, escalate | "It won't touch a database: restarting or scaling can't fix it, so it hands it to a person, and says why." |
+| 4:35–6:20 | Grafana *Incident view* (second tab), then back | The marks of each experiment and each agent action; its guardrails on the feed: four tools, 6 actions an hour, 5-minute cooldowns |
+| ≈ 6:20–6:35 | Feed: restart market-data-service | The leak's alert fires; the agent restarts it; memory drops |
+| ≈ 6:45 | | **Reset everything** |
+| 6:45–7:00 | | "Two fixed by itself, one declined on purpose. A bad release and the agent's Git revert pull request are in the recorded video." |
+
+If a step goes wrong: an outcome doesn't come within about 30 s of its usual time → say what was expected, press
+**Reset everything**, and play the video's chaos part instead (§3, last row).
+
 **The chaos part of the demo (the short choreography of `make demo-chaos`): about 4 minutes, measured 235–250 s
 from the first click to the last outcome on staging (seven runs, 2026-11-27/28; the last two 241 s and 235 s):**
 
@@ -103,6 +149,28 @@ The bad deploy and the Git revert pull request are shown by the recorded backup 
 one after another, and with the agent's 5-minute cooldown on order-service the full sequence takes about 9 minutes
 (measured 542 s on staging, 2026-11-27).
 
+### Recording the backup video (before the day, on staging)
+
+The video shows what the live demo leaves out (a bad release, the agent's rollback and its Git revert pull request)
+and stands in for the chaos part if the live one fails. Record on **staging**, so prod's budget and history stay
+untouched.
+
+1. **Prepare:** staging's bots on at least 50 minutes (`make k8s-bots env=staging`), nothing rolled out in the last
+   15 minutes, approval off, step 0's quiet laptop. Browser at 1920×1080 with the control room
+   (`http://localhost:8090/chaos`), a GitHub tab on the repository's pull requests, Argo CD
+   (`make argocd`) on `order-service-staging`, and Grafana's *Incident view* with the environment set to staging.
+2. **Part 1, the full choreography (about 9 minutes):** start the screen recording (macOS: Shift-Command-5, *Record
+   Selected Portion*), then `make demo-chaos mode=full env=staging`; the terminal prints each cue, so follow it in
+   the browser (leak, bad deploy → rollback, panic sell → scale, database → decline). Stop after the reset.
+3. **Part 2, a bad release from Git (about 6 minutes, after order-service's 5-minute cooldown):** a person opens a
+   pull request that sets order-service's memory limit to `44Mi` in `deploy/envs/staging/order-service.yaml`, and
+   merges it with `gh pr merge <n> --merge --admin`. Argo CD syncs it; the new pod crash-loops while the old ones
+   serve; the agent rolls back and its GitHub App opens a `git revert` pull request (ADR-0016). Record the feed, the
+   App's pull request, the merge of that revert by the owner, and Argo CD returning to `Synced` with no new
+   rollout. (Rehearsed on staging on 2026-11-27: INC-0050, PR #25.)
+4. **Keep it:** export at 1080p, watch it once to the end, put one copy on the presenting laptop's desktop (it must
+   play offline) and one off the laptop.
+
 Projector safety: offensive nicknames are refused at join (a word list, [api-gateway README](../services/api-gateway/README.md#nickname-blocklist-projector-safety));
 anything that slips through is off the screen with **B**.
 
@@ -120,6 +188,7 @@ anything that slips through is off the screen with **B**.
 | The cluster does not come back after `make k8s-up` or a Docker restart: `kubectl` times out, Argo CD and every service are down | `docker exec circuitbreaker-control-plane crictl ps -a --name kube-apiserver`: the API server keeps exiting; its log says "error reading encryption provider configuration file" | The etcd encryption key is missing or changed (ADR-0022). Put the backed-up `private/etcd-encryption/encryption-config.yaml` back, byte for byte (`make k8s-check c=etcd` compares it with the node's once the API answers); the API server starts within about a minute. Never make a new key for a running cluster: with another key every Secret is unreadable |
 | `make platform` says REFUSED: it would delete the cluster | `infra/kind/cluster.yaml` changed (a kind cluster can't change in place) | Planned rebuilds only, never on demo day: a person runs `CONFIRM=yes make k8s-reset`, then `make platform` |
 | Something is broken and there is no time to fix it | — | Fall back to the last known-good version (§4) |
+| The live chaos part goes wrong in front of the audience | An outcome is more than about 30 s late, or the feed shows something else | Say what was expected, press **Reset everything**, play the backup video's chaos part (§2). Don't retry live: the agent's cooldowns and budget would make a second run behave differently |
 
 ### Restoring a backup over live data (a person, only if the data is lost)
 
@@ -252,3 +321,9 @@ of debugging in front of an audience.
 **Q: What is the "Later list" for?**
 A: The design is frozen until Phase 7, so ideas found while building are written down instead of built. Each entry
 says why it waits, so the decision can be revisited with the reason in front of us.
+
+**Q: Why does the day start three and a half hours before presenting?**
+A: The rules add up. The agent needs about 50 minutes of bot traffic for its "normal" baseline. Four rehearsals use
+9 of its actions, and it has only 6 in any rolling hour, so they take about 80 minutes. The last action must be an
+hour old by the time the audience sees the demo, so it has all 6 again. Rehearsing earlier is fine; starting later
+means skipping a rehearsal, never lifting a guardrail.
